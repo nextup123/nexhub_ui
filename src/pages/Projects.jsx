@@ -1,4 +1,5 @@
 import { ProjectAssets } from '../assets'
+import { ProjectEvents } from '../events'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Avatar, Icon, Modal, fmtDay, fmtDateTime, plural, timeAgo, todayStr } from '../ui'
 import { CodeChips, CodeSuggest, EQUIP, EQUIP_SHORT, EQUIP_ST, Marked, PastRobotForm, SeenBefore, SoftwareForm, codesIn, holds, normWord, splitCodes, wordPattern } from '../records'
@@ -402,24 +403,24 @@ function ProjectPage({ id, client, user, can, params, setParams, go, people, onE
         </div>
       </header>
 
-      <div className="proj-stats">
+      {!(tab === 'events' && params.ev) && <div className="proj-stats">
         <div><b>{counts.robots}</b><span>{counts.robots === 1 ? 'robot' : 'robots'}</span></div>
         <div><b>{equipment.length}</b><span>{equipment.length === 1 ? 'piece' : 'pieces'} of equipment</span></div>
         <div className={counts.openIssues ? 'hot' : ''}><b>{counts.openIssues}</b><span>open {counts.openIssues === 1 ? 'problem' : 'problems'}</span></div>
         <div><b>{counts.issues - counts.openIssues}</b><span>solved</span></div>
         <div><b>{counts.visits}</b><span>site {counts.visits === 1 ? 'visit' : 'visits'}{counts.lastVisit ? `, last ${fmtDay(counts.lastVisit, { day: 'numeric', month: 'short' })}` : ''}</span></div>
-      </div>
+      </div>}
 
       <div className="toolbar between proj-bar">
         <div className="subtabs inline" role="tablist">
-          {[['overview', 'Overview'], ...(can('assets.view') ? [['assets', 'Assets']] : []), ['problems', `Problems${issues.length ? ` · ${issues.length}` : ''}`], ['visits', `Site visits${visits.length ? ` · ${visits.length}` : ''}`], ['notes', `Notes${notes.length ? ` · ${notes.length}` : ''}`]].map(([k, l]) => (
+          {[['overview', 'Overview'], ['events', 'Events'], ...(can('assets.view') ? [['assets', 'Assets']] : []), ['problems', `Problems${issues.length ? ` · ${issues.length}` : ''}`], ['visits', `Site visits${visits.length ? ` · ${visits.length}` : ''}`], ['notes', `Notes${notes.length ? ` · ${notes.length}` : ''}`]].map(([k, l]) => (
             <button key={k} role="tab" aria-selected={tab === k} className={tab === k ? 'on' : ''} onClick={() => setTab(k)}>{l}</button>
           ))}
         </div>
         <div className="toolbar">
-          {tab !== 'overview' && tab !== 'assets' && <div className="search small"><Icon.search /><input value={pq} onChange={(e) => setPq(e.target.value)} placeholder="Search this project" aria-label="Search this project" /></div>}
-          {tab !== 'assets' && can('projects.log') && <button className="btn sm" onClick={() => setForm({ type: 'issue' })}><Icon.wrench />Log a problem</button>}
-          {tab !== 'assets' && can('projects.log') && <button className="btn primary sm" onClick={() => setForm({ type: 'visit' })}><Icon.pin />Log a site visit</button>}
+          {tab !== 'overview' && tab !== 'assets' && tab !== 'events' && <div className="search small"><Icon.search /><input value={pq} onChange={(e) => setPq(e.target.value)} placeholder="Search this project" aria-label="Search this project" /></div>}
+          {tab !== 'assets' && tab !== 'events' && can('projects.log') && <button className="btn sm" onClick={() => setForm({ type: 'issue' })}><Icon.wrench />Log a problem</button>}
+          {tab !== 'assets' && tab !== 'events' && can('projects.log') && <button className="btn primary sm" onClick={() => setForm({ type: 'visit' })}><Icon.pin />Log a site visit</button>}
         </div>
       </div>
 
@@ -534,6 +535,8 @@ function ProjectPage({ id, client, user, can, params, setParams, go, people, onE
           </div>
         </div>
       )}
+
+      {tab === 'events' && <ProjectEvents client={client} project={p} units={units} user={user} can={can} params={params} setParams={setParams} onError={onError} notify={notify} version={version} />}
 
       {tab === 'assets' && <ProjectAssets client={client} project={p} can={can} go={go} onError={onError} notify={notify} version={version} />}
 

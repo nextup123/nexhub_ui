@@ -38,6 +38,7 @@ export default function Home({ client, user, can, go, onError, notify, version, 
         <section className="card tiles">
           {b.approvals > 0 && <button className="tile hot" onClick={() => go('leave')}><span className="mono">Waiting for you</span><b>{b.approvals}</b><small>{plural(b.approvals, 'leave request')} to approve</small></button>}
           {prod && <button className="tile" onClick={() => go('production')}><span className="mono">Robots in the build</span><b>{prod.inProgress}</b><small>{prod.late.length ? `${prod.late.length} late · ` : ''}{prod.blocked ? `${prod.blocked} blocked · ` : ''}{prod.byPhase.ready} ready to ship</small></button>}
+          {b.events && (b.events.unread > 0 || b.events.mine > 0) && <button className={`tile${b.events.unread ? ' hot' : ''}`} onClick={() => go('events')}><span className="mono">Project events</span><b>{b.events.unread || b.events.mine}</b><small>{b.events.unread ? `new for you · ${b.events.mine} open that you are on` : 'open that you are on'}</small></button>}
           {b.projects && <button className="tile" onClick={() => go('projects')}><span className="mono">Projects</span><b>{b.projects.active}</b><small>{b.projects.openIssues ? `${plural(b.projects.openIssues, 'open problem')}${b.projects.serious ? ` · ${b.projects.serious} serious` : ''}` : 'no open problems'}</small></button>}
           {b.enquiries && <button className="tile" onClick={() => go('enquiries', { tab: 'inbox', status: 'inbox', unread: 'true' })}><span className="mono">Website enquiries</span><b>{b.enquiries.unread}</b><small>unread · {b.enquiries.open} waiting for a reply</small></button>}
           {b.bugs && <button className="tile" onClick={() => go('bugs')}><span className="mono">Open bug reports</span><b>{bugOpen}</b><small>{bugHot} serious or critical</small></button>}
@@ -105,7 +106,7 @@ export default function Home({ client, user, can, go, onError, notify, version, 
           </section>
         )}
       </div>
-      <p className="fine center">Signed in as {user.email}. Last check-in at {today?.me?.checkIn ? fmtTime(today.me.checkIn) : 'none today'}.</p>
+      <p className="fine center">Signed in as {user.email}. {today?.me?.exempt ? 'Founders do not track attendance.' : `Last check-in at ${today?.me?.checkIn ? fmtTime(today.me.checkIn) : 'none today'}.`}</p>
     </div>
   )
 }

@@ -14,6 +14,8 @@ export const BASELINE = [
   ['/units/summary', 'production.view'],
   [() => `/calendar${q({ from: today(), to: addDaysStr(today(), 21) })}`],
   ['/projects', 'projects.view'],
+  ['/project-events/meta', 'projects.view'],
+  ['/notifications/inbox?limit=60', 'projects.view'],
   ['/users', 'projects.view'],
   ['/clients', 'clients.view'],
   ['/units', 'production.view'],

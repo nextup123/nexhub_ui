@@ -142,3 +142,17 @@ A project's Assets tab has the same **Assign from store** button. **Find a tag**
   until you press **Take back lead powers**. They show a green **+ Lead powers** tag next to their role.
   Only founders, HR and the super user see this button.
 - **HR now has every power a founder has** (projects, clients, production, enquiries, bugs, deletes, adding founders).
+
+## Project events, interns, deleting people (1.15, needs hub API 1.14)
+
+- **Events** (new in the menu, and an **Events** tab on every project). Raise an event (commissioning, problem,
+  repair, service, installation, inspection, training, or your own type), name the person in charge, assign people,
+  and post updates with photos. **Tag someone** notifies a person or a whole department. Photos are made small on
+  the phone or computer before they are sent. **Events › For you** lists what was sent to you; opening an event
+  marks it read. The event page shows only status, who is on it, the box to post, and the timeline; the rest is
+  under **Details**.
+- Whoever raised an event and the person in charge can assign people (leads, founders and HR always can).
+- **Founders** see "Always present" instead of check-in; leave works as before.
+- **People › edit › Delete** deletes a person for good after you type their full name (founders, HR, super user).
+  **Deleted people** at the bottom of People lists them. Switching an account off is still the undoable option.
+- New role **Intern** in the role list.

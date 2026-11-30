@@ -129,7 +129,7 @@ export function createClient({ hub, token }) {
     post: (path, body) => write('POST')(path, body || {}),
     patch: write('PATCH'),
     put: write('PUT'),
-    del: (path) => write('DELETE')(path),
+    del: (path, body) => write('DELETE')(path, body),
     /** Load these into the store now (the start-up screen does this). */
     prefetch: (keys) => Promise.allSettled(keys.map((k) => (cache.has(k) ? Promise.resolve() : fetchInto(k)))),
     /** Something changed on the hub: what is shown stays, and is fetched again in the background. */
@@ -138,6 +138,8 @@ export function createClient({ hub, token }) {
     clear: () => { gen += 1; cache.clear() },
     onChange: (fn) => { listeners.add(fn); return () => listeners.delete(fn) },
     keys: () => [...cache.keys()],
+    /** The full address of a hub path, for <img> tags (event photos). */
+    url: (path) => base + path,
     async download(path, query, filename) {
       const res = await fetch(base + path + qs(query), { headers: { Authorization: `Bearer ${token}` } })
       if (!res.ok) throw new ApiError('Download failed', res.status)

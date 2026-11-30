@@ -9,7 +9,7 @@ const menuIcon = () => <svg width="22" height="22" viewBox="0 0 24 24" fill="non
 const moreIcon = () => <svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor"><circle cx="5" cy="12" r="1.9" /><circle cx="12" cy="12" r="1.9" /><circle cx="19" cy="12" r="1.9" /></svg>
 
 // The pages that earn a tab, best first; the first four this person may open are shown.
-const TAB_ORDER = ['home', 'projects', 'assets', 'production', 'enquiries', 'attendance', 'leave', 'calendar']
+const TAB_ORDER = ['home', 'events', 'projects', 'assets', 'production', 'enquiries', 'attendance', 'leave', 'calendar']
 const SHORT = { enquiries: 'Enquiries', 'Website enquiries': 'Enquiries', 'Bug reports': 'Bugs' }
 
 export function tabsFor(items) {

@@ -88,7 +88,7 @@ export const Icon = {
   edit: () => <svg width="18" height="18" viewBox="0 0 24 24" {...P}><path d="M4 20h4L19 9a2.1 2.1 0 0 0-3-3L5 17z" /><path d="M14.5 7.5l2 2" /></svg>,
 }
 
-export const ROLE_LABEL = { founder: 'Founder', hr: 'HR', lead: 'Lead', employee: 'Employee' }
+export const ROLE_LABEL = { founder: 'Founder', hr: 'HR', lead: 'Lead', employee: 'Employee', intern: 'Intern' }
 // The super user is not in ROLE_LABEL on purpose: it must never appear in role pickers or counts.
 // HR has every power a founder has (hub 1.13), so it counts as the top of the company too.
 export const isTop = (u) => !!u && (u.role === 'founder' || u.role === 'hr' || u.role === 'superuser')

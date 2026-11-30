@@ -31,6 +31,16 @@ export function CheckCard({ client, data, reload, onError, notify }) {
   }
   if (!data) return <section className="card check"><div className="loading">Loading…</div></section>
   const onLeave = me.status === 'leave'
+  // Founders do not track attendance (hub 1.14): always present, leave still works.
+  if (me.exempt) {
+    return (
+      <section className="card check">
+        <header className="card-h"><h3><Icon.clock />Today</h3></header>
+        <div className="check-big"><b>{onLeave ? 'On leave' : 'Always present'}</b><small>{onLeave ? 'Enjoy your day off' : 'Founders do not check in or out'}</small></div>
+        <p className="muted done-line"><Icon.check /> No attendance is kept for founders. Leave works as usual.</p>
+      </section>
+    )
+  }
   return (
     <section className="card check">
       <header className="card-h"><h3><Icon.clock />Today</h3><span className="mono muted">Office opens {data.officeStart}</span></header>

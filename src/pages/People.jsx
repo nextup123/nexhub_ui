@@ -5,10 +5,35 @@ const ROLE_HELP = {
   founder: 'Everything, including deleting enquiries and robots',
   hr: 'Everything a founder can do: people, attendance, leave, projects, deletes, and giving lead powers',
   lead: 'Runs a team: production, bug triage, website enquiries, the team’s leave',
-  employee: 'Own attendance and leave, calendar, production stages given to them, bug reports',
+  employee: 'Own attendance and leave, calendar, production stages given to them, projects and events, bug reports',
+  intern: 'Like an employee: own attendance and leave, projects and events, bug reports. Cannot register or move tagged assets',
 }
 
-function PersonForm({ client, me, can, person, teams, onClose, onSaved, onError }) {
+/** Delete for good, after typing the person’s full name. Suspending (switch off) is the undoable option. */
+function DeletePerson({ client, person, onClose, onDone, onError }) {
+  const [name, setName] = useState('')
+  const [busy, setBusy] = useState(false)
+  const ok = name.trim().toLowerCase().replace(/\s+/g, ' ') === person.name.toLowerCase().replace(/\s+/g, ' ')
+  const go = async (e) => {
+    e.preventDefault()
+    setBusy(true)
+    try { await client.del(`/users/${person._id}`, { confirm: name }); onDone() } catch (err) { onError(err); setBusy(false) }
+  }
+  return (
+    <Modal title={`Delete ${person.name}?`} onClose={onClose}>
+      <form className="form-grid" onSubmit={go}>
+        <div className="span2 del-warn">
+          <p><b>This cannot be undone.</b> {person.name.split(' ')[0]} is signed out, can never sign in again, and leaves every list and project team. Their email is freed, so it can be used for a new account.</p>
+          <p className="muted">Everything they did stays readable under their name: attendance, leave, problems, visits, events and history. If they may come back, use <b>Switch off account</b> instead.</p>
+        </div>
+        <label className="span2"><span className="mono">Type their full name to confirm</span><input value={name} onChange={(e) => setName(e.target.value)} placeholder={person.name} autoFocus /></label>
+        <footer className="span2 modal-actions"><span className="grow" /><button type="button" className="btn sm" onClick={onClose}>Cancel</button><button className="btn sm danger-solid" disabled={!ok || busy}><Icon.trash />Delete for good</button></footer>
+      </form>
+    </Modal>
+  )
+}
+
+function PersonForm({ client, me, can, person, teams, onClose, onSaved, onError, onDelete }) {
   const [f, setF] = useState(person
     ? { name: person.name, email: person.email, phone: person.phone, role: person.role, team: person.team, title: person.title, active: person.active, hr: { employeeId: '', joinedOn: '', emergencyContact: '', ...(person.hr || {}) } }
     : { name: '', email: '', phone: '', role: 'employee', team: '', title: '', active: true, hr: { employeeId: '', joinedOn: '', emergencyContact: '' } })
@@ -80,6 +105,7 @@ function PersonForm({ client, me, can, person, teams, onClose, onSaved, onError 
         <footer className="span2 modal-actions">
           {person && !self && <button type="button" className="btn sm" onClick={() => setF({ ...f, active: !f.active })}>{f.active ? 'Switch off account' : 'Switch account back on'}</button>}
           {person && <button type="button" className="btn sm" onClick={reset}><Icon.key />Reset password</button>}
+          {person && !self && can('users.delete') && <button type="button" className="btn sm danger-ghost" onClick={() => onDelete(person)}><Icon.trash />Delete</button>}
           <span className="grow" />
           {!f.active && <span className="bad-text small">Will be signed out and hidden from lists</span>}
           <button type="button" className="btn sm" onClick={onClose}>Cancel</button>
@@ -95,7 +121,11 @@ export default function People({ client, user, can, onError, notify, version }) 
   const [q, setQ] = useState('')
   const [form, setForm] = useState(null)
   const [showOff, setShowOff] = useState(false)
+  const [deleting, setDeleting] = useState(null)
+  const [gone, setGone] = useState(null)
+  const [showGone, setShowGone] = useState(false)
   const manage = can('users.manage')
+  useEffect(() => { if (showGone) client.get('/users', { deleted: 'true' }).then((r) => setGone(r.users), onError) }, [client, showGone, version, onError])
   const load = useCallback(() => client.get('/users', { all: manage ? 'true' : undefined }).then((r) => setList(r.users), onError), [client, manage, onError])
   useEffect(() => { load() }, [load, version])
   const teams = useMemo(() => [...new Set((list || []).map((p) => p.team).filter(Boolean))].sort(), [list])
@@ -141,7 +171,16 @@ export default function People({ client, user, can, onError, notify, version }) 
           </div>
         </section>
       ))}
-      {form && <PersonForm client={client} me={user} can={can} person={form.person} teams={teams} onError={onError} onClose={() => setForm(null)} onSaved={(msg) => { setForm(null); notify(msg); load() }} />}
+      {can('users.delete') && (
+        <section className="gone-block">
+          <button className="ev-more-btn" onClick={() => setShowGone(!showGone)} aria-expanded={showGone}><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"><path d="M6 9l6 6 6-6" /></svg>Deleted people{gone ? ` · ${gone.length}` : ''}</button>
+          {showGone && (!gone ? <div className="loading">Loading…</div> : gone.length === 0 ? <p className="muted small">Nobody has been deleted.</p> : (
+            <ul className="gone-list">{gone.map((g) => <li key={g._id}><Avatar name={g.name} size={26} /><span><b>{g.name}</b><small>{[ROLE_LABEL[g.role], g.team, g.formerEmail].filter(Boolean).join(' · ')}</small></span><small className="muted">Deleted {timeAgo(g.deletedAt)}{g.deletedBy ? ` by ${g.deletedBy}` : ''}</small></li>)}</ul>
+          ))}
+        </section>
+      )}
+      {form && <PersonForm client={client} me={user} can={can} person={form.person} teams={teams} onError={onError} onClose={() => setForm(null)} onSaved={(msg) => { setForm(null); notify(msg); load() }} onDelete={(p) => { setForm(null); setDeleting(p) }} />}
+      {deleting && <DeletePerson client={client} person={deleting} onError={onError} onClose={() => setDeleting(null)} onDone={() => { notify(`${deleting.name} deleted`, 'muted'); setDeleting(null); setGone(null); load() }} />}
     </div>
   )
 }
