@@ -38,6 +38,7 @@ public class MainActivity extends Activity {
     static final String HOST = "appassets.androidplatform.net";
     static final String START = "https://" + HOST + "/index.html";
     static final String EXTRA_NOTIFICATION = "nx_notification";
+    static final String EXTRA_PUSH = "nx_push";
     static final int PICK_FILE = 1;
     static final int ASK_NOTIFICATIONS = 2;
 
@@ -231,6 +232,13 @@ public class MainActivity extends Activity {
 
     /** A tapped notification opens what it is about. */
     private void fromNotification(Intent intent) {
+        if (intent != null && intent.hasExtra(EXTRA_PUSH)) {
+            // A push notification: kept until the screens are ready to open it (the app may be starting).
+            bridge.setPendingOpen(intent.getStringExtra(EXTRA_PUSH));
+            intent.removeExtra(EXTRA_PUSH);
+            js("if (window.__nxOpen) { var v = NextupApp.takePendingOpen(); if (v) window.__nxOpen(v) }");
+            return;
+        }
         if (intent == null || !intent.hasExtra(EXTRA_NOTIFICATION)) return;
         int id = intent.getIntExtra(EXTRA_NOTIFICATION, 0);
         intent.removeExtra(EXTRA_NOTIFICATION);

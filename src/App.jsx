@@ -19,7 +19,9 @@ import Calendar from './pages/Calendar'
 import People from './pages/People'
 import Settings from './pages/Settings'
 import { Boot, Drawer, TabBar, TopBar, tabsFor } from './MobileNav'
-import { prefetchAll, rememberKeys } from './prefetch'
+import { prefetchAll, rememberKeys, startupKeys } from './prefetch'
+import * as savedStore from './store'
+import { IN_APP, push } from './native'
 
 function useTheme() {
   const [theme, setTheme] = useState(() => document.documentElement.dataset.theme || 'light')
@@ -59,7 +61,10 @@ export default function App() {
   // or every refresh would trigger another one.)
   const hub = session?.hub
   const token = session?.token
-  const client = useMemo(() => (hub && token ? createClient({ hub, token }) : null), [hub, token])
+  const userKey = session?.user?._id
+  // "Keep me signed in" (always on in the app) also keeps the pages on this device, so the next start is instant.
+  const keep = !!session?.remember
+  const client = useMemo(() => (hub && token ? createClient({ hub, token, userId: userKey, saved: keep && userKey ? savedStore : null }) : null), [hub, token, userKey, keep])
   const perms = useMemo(() => new Set(session?.permissions || []), [session])
 
   // A page shown from memory that turned out to have changed on the hub: draw it again.
@@ -70,13 +75,15 @@ export default function App() {
     return () => { off(); clearTimeout(t) }
   }, [client])
 
-  // One loading screen when the app opens or after sign-in: the main pages are loaded into memory,
-  // so moving between them afterwards is instant.
+  // Opening the app: if this device has the pages from last time, they are shown at once, and the hub
+  // is asked in the background what changed since (only those pages are checked again). Only the very
+  // first start, or a new sign-in, shows the loading screen while everything is loaded.
   const [ready, setReady] = useState(null) // the client that finished loading
   const [slow, setSlow] = useState(false)
   const [progress, setProgress] = useState(0)
   const userId = session?.user?._id
   const mustChange = session?.user?.mustChangePassword
+  const syncRef = useRef(null)
   useEffect(() => {
     if (!client || mustChange) return undefined
     let done = false
@@ -84,13 +91,68 @@ export default function App() {
     setProgress(0)
     const slowT = setTimeout(() => setSlow(true), 6000)
     const finish = () => { if (!done) { done = true; clearTimeout(slowT); setReady(client) } }
-    const giveUp = setTimeout(finish, 45000) // never stuck here: pages load themselves anyway
-    client.get('/auth/me').then((me) => {
-      const set = new Set(me.permissions || [])
-      return prefetchAll(client, me.user, (p) => set.has(p), (f) => setProgress(f))
-    }).catch(() => {}).finally(finish)
-    return () => { done = true; clearTimeout(slowT); clearTimeout(giveUp) }
-  }, [client, mustChange])
+    let giveUp = null
+    const perms0 = new Set(session?.permissions || [])
+    const can0 = (p) => perms0.has(p)
+    let lastSync = 0
+    let syncing = null
+    // Asks the hub what changed (cheap); at most every 20 s unless forced.
+    syncRef.current = (force) => {
+      if (syncing || (!force && Date.now() - lastSync < 20000)) return syncing
+      syncing = client.sync(startupKeys(session?.user, can0)).then((r) => { if (r) lastSync = Date.now(); return r }).finally(() => { syncing = null })
+      return syncing
+    }
+    client.restore().then((n) => {
+      if (n > 0 && client.has('/home')) {
+        finish() // straight in, from what is saved
+        syncRef.current(true).then(() => prefetchAll(client, session?.user, can0, () => {}, { onlyMissing: true })).catch(() => {})
+        return
+      }
+      giveUp = setTimeout(finish, 45000) // never stuck here: pages load themselves anyway
+      client.sync([]).catch(() => null).then(() => client.get('/auth/me')).then((me) => {
+        lastSync = Date.now()
+        const set = new Set(me.permissions || [])
+        return prefetchAll(client, me.user, (p) => set.has(p), (f) => setProgress(f))
+      }).catch(() => {}).finally(finish)
+    })
+    return () => { done = true; clearTimeout(slowT); clearTimeout(giveUp); syncRef.current = null }
+  }, [client, mustChange]) // eslint-disable-line react-hooks/exhaustive-deps
+  // Back in front (the phone was in a pocket): ask the hub what changed meanwhile.
+  useEffect(() => {
+    const onVisible = () => { if (!document.hidden && syncRef.current) syncRef.current(false) }
+    document.addEventListener('visibilitychange', onVisible)
+    return () => document.removeEventListener('visibilitychange', onVisible)
+  }, [])
+
+  // Push notifications in the app: sign this phone up with Google and the hub once the hub is set up
+  // for it. Then alerts arrive with the app closed and the screen off, and the app's own copy is not shown.
+  const pushRef = useRef({ active: false })
+  useEffect(() => {
+    if (!client || ready !== client || mustChange || !IN_APP || !push.available()) return undefined
+    let stop = false
+    ;(async () => {
+      let cfg
+      try { cfg = await client.raw('GET', '/push/config') } catch { return }
+      if (stop || !cfg?.enabled) return
+      // Android 13+: the app has to be allowed to show notifications (asked once).
+      try { if ('Notification' in window && Notification.permission === 'default') await Notification.requestPermission() } catch { /* asked later in Settings */ }
+      const r = await push.register(cfg)
+      if (stop || !r.token) { pushRef.current = { active: false, error: r.error }; return }
+      const d = push.device()
+      try {
+        await client.raw('POST', '/push/devices', { token: r.token, appVersion: d.version, model: d.model })
+        pushRef.current = { active: true, token: r.token }
+      } catch (err) { pushRef.current = { active: false, error: err.message } }
+    })()
+    return () => { stop = true }
+  }, [client, ready, mustChange])
+  // A notification tapped while the app was closed opens what it is about.
+  useEffect(() => {
+    if (!client || ready !== client || !IN_APP) return
+    window.__nxOpen = (json) => { try { const a = typeof json === 'string' ? JSON.parse(json) : json; if (a) goRef.current?.(a) } catch { /* ignore */ } }
+    const first = push.takeOpen()
+    if (first) setTimeout(() => goRef.current?.(first), 50)
+  }, [client, ready])
   // Remember which pages this person opens, to have them ready next time too.
   useEffect(() => {
     if (!client || !userId) return undefined
@@ -112,7 +174,14 @@ export default function App() {
   const can = useCallback((p) => perms.has(p), [perms])
 
   const signOut = useCallback((message) => {
-    if (client) client.post('/auth/logout').catch(() => {})
+    if (client) {
+      // This phone stops getting this person's alerts, and their saved pages are deleted from it.
+      const tok = pushRef.current.token || (IN_APP && push.available() ? push.token() : '')
+      if (tok) client.raw('DELETE', '/push/devices', { token: tok }).catch(() => {})
+      pushRef.current = { active: false }
+      client.forget()
+      client.raw('POST', '/auth/logout').catch(() => {})
+    }
     clearSession()
     setSession(null)
     setBadges(null)
@@ -165,10 +234,16 @@ export default function App() {
     document.addEventListener('visibilitychange', onVisible)
     const stop = openStream({
       hub, token,
-      onState: (s) => { if (s === 'signed-out') signOut('You were signed out. Please sign in again.'); else setLive(s) },
+      onState: (s) => {
+        if (s === 'signed-out') return signOut('You were signed out. Please sign in again.')
+        setLive(s)
+        // (Re)connected: changes made while it was away are picked up here.
+        if (s === 'live' && syncRef.current) syncRef.current(false)
+        return undefined
+      },
       onEvent: (name, data) => {
         if (name === 'change') {
-          client?.markStale()
+          client?.markStale(data?.area)
           // Tickets are busy: their changes only redraw the pages that show them.
           if (data?.area === 'events' && !['projects', 'tickets', 'home', 'production', 'assets'].includes(viewRef.current)) { refreshBadgesRef.current?.(); return }
           clearTimeout(timer)
@@ -179,7 +254,8 @@ export default function App() {
           setTimeout(() => setAlerts((list) => list.filter((x) => x.key !== a.key)), 20000)
           // A desktop notification too, if allowed (Settings → Alerts), when this tab is not in front.
           try {
-            if ('Notification' in window && Notification.permission === 'granted' && (document.hidden || !document.hasFocus())) {
+            // In the app with push working, the notification comes through Google instead (no double).
+            if (!pushRef.current.active && 'Notification' in window && Notification.permission === 'granted' && (document.hidden || !document.hasFocus())) {
               const n = new Notification(data.title, { body: data.body, tag: a.key })
               n.onclick = () => { window.focus(); goRef.current?.(data); n.close() }
             }

@@ -144,11 +144,7 @@ public class Bridge {
         NotificationManager nm = (NotificationManager) a.getSystemService(Context.NOTIFICATION_SERVICE);
         Notification.Builder b;
         if (Build.VERSION.SDK_INT >= 26) {
-            if (nm.getNotificationChannel(CHANNEL) == null) {
-                NotificationChannel ch = new NotificationChannel(CHANNEL, a.getString(R.string.alerts_channel), NotificationManager.IMPORTANCE_HIGH);
-                ch.setDescription("New website enquiries and bug reports");
-                nm.createNotificationChannel(ch);
-            }
+            PushReceiver.channel(a, nm);
             b = new Notification.Builder(a, CHANNEL);
         } else {
             b = new Notification.Builder(a).setPriority(Notification.PRIORITY_HIGH).setDefaults(Notification.DEFAULT_ALL);
@@ -163,6 +159,7 @@ public class Bridge {
                 .setContentText(body)
                 .setStyle(new Notification.BigTextStyle().bigText(body))
                 .setContentIntent(tap)
+                .setVisibility(Notification.VISIBILITY_PUBLIC)
                 .setAutoCancel(true);
         nm.notify(id, b.build());
     }
@@ -170,6 +167,57 @@ public class Bridge {
     @JavascriptInterface
     public void cancel(int id) {
         ((NotificationManager) a.getSystemService(Context.NOTIFICATION_SERVICE)).cancel(id);
+    }
+
+    // ---- Push notifications (PushClient, PushReceiver) ----
+
+    /** Signs this phone up with Google; answers window.__nxPushResult(token, error). */
+    @JavascriptInterface
+    public void pushRegister(String configJson) {
+        PushClient.register(a, configJson, new PushClient.Done() {
+            @Override
+            public void done(String token, String error) {
+                a.js("window.__nxPushResult && window.__nxPushResult(" + org.json.JSONObject.quote(token == null ? "" : token) + ", " + org.json.JSONObject.quote(error == null ? "" : error) + ")");
+            }
+        });
+    }
+
+    @JavascriptInterface
+    public String pushToken() { return PushClient.prefs(a).getString("token", ""); }
+
+    @JavascriptInterface
+    public String pushStatus() { return PushClient.status(a); }
+
+    @JavascriptInterface
+    public void pushForget() { PushClient.prefs(a).edit().remove("token").apply(); }
+
+    @JavascriptInterface
+    public String deviceInfo() {
+        try {
+            return new org.json.JSONObject().put("version", PushClient.appVersionName(a)).put("model", (Build.MANUFACTURER + " " + Build.MODEL).trim()).put("android", Build.VERSION.RELEASE).toString();
+        } catch (Exception e) {
+            return "{}";
+        }
+    }
+
+    @JavascriptInterface
+    public boolean getWakeScreen() { return prefs.getBoolean("wakeScreen", true); }
+
+    @JavascriptInterface
+    public void setWakeScreen(boolean on) { prefs.edit().putBoolean("wakeScreen", on).apply(); }
+
+    /** What a tapped push notification was about, when it opened the app (once). */
+    private String pendingOpen;
+
+    void setPendingOpen(String json) { synchronized (this) { pendingOpen = json; } }
+
+    @JavascriptInterface
+    public String takePendingOpen() {
+        synchronized (this) {
+            String v = pendingOpen;
+            pendingOpen = null;
+            return v == null ? "" : v;
+        }
     }
 
     // ---- Status and navigation bars follow the dashboard's light / dark theme ----

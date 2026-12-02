@@ -1,6 +1,41 @@
 import { useEffect, useState } from 'react'
 import { Avatar, Icon, RoleBadge, isTop } from '../ui'
-import { IN_APP } from '../native'
+import { IN_APP, push } from '../native'
+
+// Push notifications through Google (Firebase): set up on the hub by a founder, then every phone with
+// the app signs up by itself. Shown in the app, and to founders on the desktop (to see if it is set up).
+function PushRow({ client, user, onError, notify }) {
+  const [st, setSt] = useState(null)
+  const [busy, setBusy] = useState(false)
+  const [wake, setWake] = useState(() => (IN_APP && push.available() ? push.wakeScreen() : false))
+  const top = isTop(user)
+  const load = () => client.raw('GET', '/push/status').then(setSt, () => setSt({ unknown: true }))
+  useEffect(() => { load() }, [client]) // eslint-disable-line react-hooks/exhaustive-deps
+  if (!IN_APP && !top) return null
+  const test = async () => {
+    setBusy(true)
+    try { await client.raw('POST', '/push/test'); notify('Sent. Lock your phone: it should arrive in a few seconds.') } catch (err) { onError(err) } finally { setBusy(false); load() }
+  }
+  const oldApp = IN_APP && !push.available()
+  const text = !st ? '…'
+    : st.unknown ? 'This hub is older than 1.16 and cannot send push notifications yet.'
+      : !st.configured ? (top ? `Not set up yet. Add FIREBASE_ANDROID_CONFIG and FIREBASE_SERVICE_ACCOUNT on Render (the hub’s README shows how).${st.problems?.length ? ` Problem: ${st.problems[0]}` : ''}` : 'Not set up on the hub yet. A founder can turn it on.')
+        : oldApp ? 'Set up on the hub. Install the new app (1.5.0 or newer) to get them on this phone.'
+          : IN_APP ? (st.mine?.length ? 'On for this phone: alerts arrive on the lock screen and in the notification panel, even with the app closed.'
+            : push.status().error ? `This phone could not sign up: ${push.status().error}` : 'Signing this phone up… Reopen the app if this does not change. Notifications must be allowed for Nextup Hub.')
+            : `On. ${st.phones || 0} phone${st.phones === 1 ? '' : 's'} signed up.${st.stats?.lastError ? ` Last error: ${st.stats.lastError}` : ''}`
+  return (
+    <>
+      <div className="row-between">
+        <span><b>Push notifications</b><br /><span className="muted small">{text}</span></span>
+        {st?.configured && st.mine?.length > 0 && <button className="btn primary sm" disabled={busy} onClick={test}>{busy ? 'Sending…' : 'Send a test'}</button>}
+      </div>
+      {IN_APP && push.available() && st?.configured && (
+        <label className="check"><input type="checkbox" checked={wake} onChange={(e) => setWake(push.wakeScreen(e.target.checked))} /><span>Light up the screen when an alert arrives</span></label>
+      )}
+    </>
+  )
+}
 
 // New website enquiries and bug reports: pop-ups here, desktop notifications, and (founders) Telegram.
 function Alerts({ client, user, can, onError, notify }) {
@@ -11,7 +46,7 @@ function Alerts({ client, user, can, onError, notify }) {
   const [chats, setChats] = useState(null)
   const top = isTop(user)
   useEffect(() => { if (top) client.get('/notifications/telegram').then(setTg, () => {}) }, [client, top])
-  const what = [can('enquiries.view') && 'new website enquiries', can('bugs.view') && 'new bug reports'].filter(Boolean)
+  const what = [can('tickets.view') && 'tickets for you', can('enquiries.view') && 'new website enquiries', can('bugs.view') && 'new bug reports'].filter(Boolean)
   const ask = async () => { try { setPerm(await Notification.requestPermission()) } catch { setPerm('denied') } }
   const test = async () => { try { await client.post('/notifications/telegram/test'); notify('Sent. Check Telegram on your phone.') } catch (err) { onError(err) } }
   const find = async () => { try { setChats((await client.get('/notifications/telegram/chats')).chats) } catch (err) { onError(err) } }
@@ -24,7 +59,7 @@ function Alerts({ client, user, can, onError, notify }) {
         {what.length > 0 && (
           <div className="row-between">
             <span><b>{IN_APP ? 'Phone notifications' : 'Desktop notifications'}</b><br /><span className="muted small">
-              {IN_APP ? (perm === 'granted' ? 'On. They show while the app is open or was used a moment ago. For alerts at any time, use Telegram.'
+              {IN_APP ? (perm === 'granted' ? 'Allowed. With push notifications on (below) they arrive at any time; otherwise only while the app is open or was used a moment ago.'
                 : perm === 'denied' ? 'Blocked. Allow notifications for Nextup Hub in your phone’s Settings → Apps.' : 'Off.')
               : !supported ? 'This browser does not support them.'
                 : !secure ? 'Browsers allow them only on http://localhost, not on a network address like this one.'
@@ -34,6 +69,7 @@ function Alerts({ client, user, can, onError, notify }) {
             {supported && secure && perm === 'default' && <button className="btn primary sm" onClick={ask}>Turn on</button>}
           </div>
         )}
+        <PushRow client={client} user={user} onError={onError} notify={notify} />
         {top && (
           <div className="row-between">
             <span><b>Telegram (phone)</b><br /><span className="muted small">

@@ -19,7 +19,7 @@ function Art() {
 export default function Login({ onSignedIn, theme, toggleTheme, notice }) {
   const [hub, setHub] = useState(defaultHubUrl)
   const [mode, setMode] = useState('signin') // signin | setup
-  const [f, setF] = useState({ email: '', password: '', name: '', setupKey: '', remember: false })
+  const [f, setF] = useState({ email: '', password: '', name: '', setupKey: '', remember: MOBILE })
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState(notice?.text || '')
   const [showServer, setShowServer] = useState(false)

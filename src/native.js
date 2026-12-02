@@ -87,3 +87,30 @@ export function installAppBridge() {
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', bars)
   else bars()
 }
+
+/**
+ * Push notifications (app 1.5.0+). The app signs up with Google (Firebase Cloud Messaging) using the
+ * public settings the hub gives (GET /push/config) and hands back this phone's push token, which the
+ * hub keeps (POST /push/devices). Alerts then arrive through Google even with the app closed and the
+ * screen off; the app shows them itself.
+ */
+export const push = {
+  available: () => !!(bridge && bridge.pushRegister),
+  /** Resolves { token } or { error }. Takes a few seconds the first time. */
+  register(config) {
+    return new Promise((resolve) => {
+      const t = setTimeout(() => resolve({ error: 'Google Play services did not answer in time' }), 60000)
+      window.__nxPushResult = (token, error) => { clearTimeout(t); resolve(token ? { token } : { error: error || 'unknown error' }) }
+      try { bridge.pushRegister(JSON.stringify(config)) } catch (e) { clearTimeout(t); resolve({ error: String(e) }) }
+    })
+  },
+  token: () => { try { return bridge.pushToken() || '' } catch { return '' } },
+  /** { registered, error } as this phone last tried. */
+  status: () => { try { return JSON.parse(bridge.pushStatus()) } catch { return {} } },
+  device: () => { try { return JSON.parse(bridge.deviceInfo()) } catch { return {} } },
+  /** A notification tapped while the app was closed: what it was about ({ kind, id }), once. */
+  takeOpen: () => { try { const v = bridge.takePendingOpen(); return v ? JSON.parse(v) : null } catch { return null } },
+  /** Light up the screen for a new alert (on by default). */
+  wakeScreen: (on) => { try { if (on === undefined) return bridge.getWakeScreen(); bridge.setWakeScreen(!!on); return !!on } catch { return false } },
+  forget: () => { try { bridge.pushForget() } catch { /* older app */ } },
+}

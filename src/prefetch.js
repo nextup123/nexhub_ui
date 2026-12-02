@@ -57,7 +57,7 @@ export function rememberKeys(userId, keys) {
  * Everything at once, for the start-up screen: first the main pages, then every project, client and
  * robot page (and each project's asset tree), so nothing has to load later. onProgress(done, total).
  */
-export async function prefetchAll(client, user, can, onProgress = () => {}) {
+export async function prefetchAll(client, user, can, onProgress = () => {}, { onlyMissing = false } = {}) {
   // The main pages fill the bar to 55 %, the detail pages the rest.
   const run = async (keys, from, to) => {
     let done = 0
@@ -74,7 +74,9 @@ export async function prefetchAll(client, user, can, onProgress = () => {}) {
     }
     await Promise.all(Array.from({ length: 6 }, worker))
   }
-  await run(startupKeys(user, can), 0, 0.55)
+  // onlyMissing: the app opened from saved pages; load only what is not saved yet (a new project…).
+  const keep = (keys) => (onlyMissing ? keys.filter((k) => !client.has(k)) : keys)
+  await run(keep(startupKeys(user, can)), 0, 0.55)
   const got = async (k) => { try { return await client.get(k) } catch { return null } }
   const [projects, clients, units] = await Promise.all([
     can('projects.view') ? got('/projects') : null,
