@@ -5,8 +5,8 @@ import Login, { ChangePassword } from './Login'
 import Home from './pages/Home'
 import Production from './pages/Production'
 import Projects from './pages/Projects'
-import Events from './pages/Events'
-import { EvIcon } from './events'
+import Tickets from './pages/Tickets'
+import { TIcon } from './tickets'
 import Assets from './pages/Assets'
 import { AIcon } from './assets'
 import Clients from './pages/Clients'
@@ -33,9 +33,10 @@ function useTheme() {
 }
 
 // The page lives in the address (#/production?id=…) so a reload or a shared link opens the same thing.
-const SECTIONS = ['home', 'events', 'projects', 'assets', 'clients', 'production', 'bugs', 'enquiries', 'attendance', 'leave', 'calendar', 'people', 'settings', 'import']
+const SECTIONS = ['home', 'tickets', 'projects', 'assets', 'clients', 'production', 'bugs', 'enquiries', 'attendance', 'leave', 'calendar', 'people', 'settings', 'import']
 function readHash() {
-  const [path, query = ''] = window.location.hash.replace(/^#\/?/, '').split('?')
+  const [raw, query = ''] = window.location.hash.replace(/^#\/?/, '').split('?')
+  const path = raw === 'events' ? 'tickets' : raw // the 1.14 name of the page
   return { view: SECTIONS.includes(path) ? path : 'home', params: Object.fromEntries(new URLSearchParams(query)) }
 }
 function writeHash(view, params = {}) {
@@ -168,8 +169,8 @@ export default function App() {
       onEvent: (name, data) => {
         if (name === 'change') {
           client?.markStale()
-          // Project events are busy: their changes only redraw the pages that show them.
-          if (data?.area === 'events' && !['projects', 'events', 'home'].includes(viewRef.current)) { refreshBadgesRef.current?.(); return }
+          // Tickets are busy: their changes only redraw the pages that show them.
+          if (data?.area === 'events' && !['projects', 'tickets', 'home', 'production', 'assets'].includes(viewRef.current)) { refreshBadgesRef.current?.(); return }
           clearTimeout(timer)
           timer = setTimeout(() => { if (document.hidden) pending = true; else reload() }, 700)
         } else if (name === 'notify') {
@@ -217,7 +218,7 @@ export default function App() {
     setAlerts((list) => list.filter((x) => x.id !== a.id))
     if (a.kind === 'enquiry') go('enquiries', { tab: 'inbox', id: a.id })
     else if (a.kind === 'bug') go('bugs', { n: a.id })
-    else if (a.kind === 'event') go('projects', { id: a.projectId, tab: 'events', ev: a.id })
+    else if (a.kind === 'event' || a.kind === 'ticket') go('tickets', { id: a.id })
   }
 
   if (!session) {
@@ -236,12 +237,12 @@ export default function App() {
   const nav = [
     { group: null, items: [{ key: 'home', label: 'Home', icon: <Icon.home /> }] },
     { group: 'Work', items: [
-      can('projects.view') && { key: 'events', label: 'Events', icon: <EvIcon.bolt />, count: b.events?.unread || null, hot: true },
+      can('tickets.view') && { key: 'tickets', label: 'Tickets', icon: <TIcon.ticket />, count: ((b.tickets?.unread || 0) + (b.tickets?.unassigned || 0)) || null, hot: true },
       can('projects.view') && { key: 'projects', label: 'Projects', icon: <Icon.folder />, count: b.projects?.openIssues || null },
       can('clients.view') && { key: 'clients', label: 'Clients', icon: <Icon.building /> },
       can('assets.view') && { key: 'assets', label: 'Assets', icon: <AIcon.tag /> },
       can('production.view') && { key: 'production', label: 'Production', icon: <Icon.robot /> },
-      can('bugs.view') && { key: 'bugs', label: 'Bug reports', icon: <Icon.bug />, count: openBugs || null },
+      can('bugs.view') && { key: 'bugs', label: 'Bug reports', icon: <Icon.bug />, count: b.bugsMine || openBugs || null, hot: !!b.bugsMine },
       can('enquiries.view') && { key: 'enquiries', label: 'Website enquiries', icon: <Icon.inbox />, count: b.enquiries?.unread || null, hot: true },
     ].filter(Boolean) },
     { group: 'People', items: [
@@ -254,8 +255,8 @@ export default function App() {
   ].filter((g) => g && g.items.length)
 
   const pageProps = { client, user, can, go, params: route.params, setParams: (p) => setParams(route.view, p), onError, notify, version, refreshBadges, badges }
-  const pages = { home: Home, events: Events, projects: Projects, assets: Assets, clients: Clients, import: Import, production: Production, bugs: Bugs, enquiries: Enquiries, attendance: Attendance, leave: Leave, calendar: Calendar, people: People, settings: Settings }
-  const allowed = { events: can('projects.view'), projects: can('projects.view'), assets: can('assets.view'), clients: can('clients.view'), import: can('data.import'), production: can('production.view'), bugs: can('bugs.view'), enquiries: can('enquiries.view') }
+  const pages = { home: Home, tickets: Tickets, projects: Projects, assets: Assets, clients: Clients, import: Import, production: Production, bugs: Bugs, enquiries: Enquiries, attendance: Attendance, leave: Leave, calendar: Calendar, people: People, settings: Settings }
+  const allowed = { tickets: can('tickets.view'), projects: can('projects.view'), assets: can('assets.view'), clients: can('clients.view'), import: can('data.import'), production: can('production.view'), bugs: can('bugs.view'), enquiries: can('enquiries.view') }
   const view = allowed[route.view] === false ? 'home' : route.view
   const Page = pages[view] || Home
   viewRef.current = view
@@ -314,7 +315,7 @@ export default function App() {
           {alerts.map((a) => (
             <div key={a.key} className={`alert alert-${a.kind}`}>
               <button className="alert-open" onClick={() => goRef.current(a)}>
-                {a.kind === 'bug' ? <Icon.bug /> : a.kind === 'event' ? <EvIcon.bell /> : <Icon.inbox />}
+                {a.kind === 'bug' ? <Icon.bug /> : a.kind === 'event' || a.kind === 'ticket' ? <TIcon.ticket /> : <Icon.inbox />}
                 <span><b>{a.title}</b>{a.body && <small>{a.body}</small>}</span>
               </button>
               <button className="icon-btn" aria-label="Dismiss" onClick={() => setAlerts((list) => list.filter((x) => x.key !== a.key))}><Icon.close /></button>

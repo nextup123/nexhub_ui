@@ -1,6 +1,7 @@
 // Tagged assets: the project › assembly › part tree, adding parts from the store, moving, returning, labels.
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Icon, Modal, fmtDate, plural, timeAgo } from './ui'
+import { LinkedTickets } from './tickets'
 import './assets.css'
 
 export const KIND = { assembly: 'Assembly', unit: 'Single piece', lot: 'Lot' }
@@ -314,7 +315,7 @@ function EditModal({ client, asset, onClose, onSaved, onError }) {
 }
 
 /** One asset: where it is (path), what it is, what is inside, what happened to it. */
-export function AssetPage({ id, client, can, go, onError, notify, version, onBack }) {
+export function AssetPage({ id, client, user, can, go, onError, notify, version, onBack }) {
   const [d, setD] = useState(null)
   const [form, setForm] = useState(null)
   const load = useCallback(() => client.get(`/assets/${id}`).then(setD, onError), [client, id, onError])
@@ -371,6 +372,7 @@ export function AssetPage({ id, client, can, go, onError, notify, version, onBac
               )}
             </section>
           )}
+          {can('tickets.view') && <LinkedTickets compact client={client} path="/tickets" query={{ link: a._id, scope: 'all' }} preset={{ kind: 'asset', id: a._id, label: `${a.tag} · ${a.name}` }} user={user} can={can} go={go} onError={onError} notify={notify} version={version} title="Tickets" empty="Faulty or missing? Raise a ticket on this tag." />}
           <section className="card">
             <header className="card-h"><h3>History</h3></header>
             <ol className="a-hist">

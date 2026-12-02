@@ -2,10 +2,14 @@ package com.nextuprobotics.hub;
 
 import android.app.Activity;
 import android.content.ActivityNotFoundException;
+import android.content.ClipData;
+import android.content.ContentValues;
 import android.content.Intent;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
+import android.os.Environment;
+import android.provider.MediaStore;
 import android.webkit.ValueCallback;
 import android.webkit.WebChromeClient;
 import android.webkit.WebResourceRequest;
@@ -18,7 +22,9 @@ import android.widget.Toast;
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.io.InputStream;
+import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 
 /**
@@ -38,6 +44,7 @@ public class MainActivity extends Activity {
     WebView web;
     Bridge bridge;
     private ValueCallback<Uri[]> filePick;
+    private Uri cameraUri; // where a photo taken for an event goes (Pictures/Nextup Hub)
 
     @Override
     protected void onCreate(Bundle saved) {
@@ -76,13 +83,38 @@ public class MainActivity extends Activity {
             public boolean onShowFileChooser(WebView view, ValueCallback<Uri[]> callback, FileChooserParams params) {
                 if (filePick != null) filePick.onReceiveValue(null);
                 filePick = callback;
-                Intent pick = params.createIntent();
-                pick.setType("*/*"); // CSV files are often labelled oddly by phones: let every file be picked
+                boolean images = onlyImages(params.getAcceptTypes());
+                Intent pick = new Intent(Intent.ACTION_GET_CONTENT);
                 pick.addCategory(Intent.CATEGORY_OPENABLE);
+                // CSV files are often labelled oddly by phones: for anything but photos, let every file be picked
+                pick.setType(images ? "image/*" : "*/*");
+                if (params.getMode() == FileChooserParams.MODE_OPEN_MULTIPLE) pick.putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true);
+                Intent chooser = Intent.createChooser(pick, images ? "Add photos" : "Choose a file");
+                cameraUri = null;
+                if (images && Build.VERSION.SDK_INT >= 29) {
+                    // Offer the camera too: on site it is quicker to take the photo straight away.
+                    try {
+                        ContentValues v = new ContentValues();
+                        v.put(MediaStore.MediaColumns.DISPLAY_NAME, "nextup-" + System.currentTimeMillis() + ".jpg");
+                        v.put(MediaStore.MediaColumns.MIME_TYPE, "image/jpeg");
+                        v.put(MediaStore.MediaColumns.RELATIVE_PATH, Environment.DIRECTORY_PICTURES + "/Nextup Hub");
+                        cameraUri = getContentResolver().insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, v);
+                        if (cameraUri != null) {
+                            Intent cam = new Intent(MediaStore.ACTION_IMAGE_CAPTURE);
+                            cam.putExtra(MediaStore.EXTRA_OUTPUT, cameraUri);
+                            cam.setClipData(ClipData.newRawUri("photo", cameraUri));
+                            cam.addFlags(Intent.FLAG_GRANT_WRITE_URI_PERMISSION | Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                            chooser.putExtra(Intent.EXTRA_INITIAL_INTENTS, new Intent[]{cam});
+                        }
+                    } catch (Exception e) {
+                        cameraUri = null;
+                    }
+                }
                 try {
-                    startActivityForResult(Intent.createChooser(pick, "Choose a file"), PICK_FILE);
+                    startActivityForResult(chooser, PICK_FILE);
                     return true;
                 } catch (ActivityNotFoundException e) {
+                    dropCameraUri();
                     filePick = null;
                     Toast.makeText(MainActivity.this, "No app on this phone can pick files", Toast.LENGTH_LONG).show();
                     return false;
@@ -147,12 +179,37 @@ public class MainActivity extends Activity {
         }
     }
 
+    static boolean onlyImages(String[] accept) {
+        if (accept == null || accept.length == 0) return false;
+        for (String a : accept) {
+            String t = a == null ? "" : a.trim().toLowerCase();
+            if (t.isEmpty() || !(t.startsWith("image/") || t.matches("\\.(jpe?g|png|webp|heic|gif)"))) return false;
+        }
+        return true;
+    }
+
+    private void dropCameraUri() {
+        if (cameraUri != null) {
+            try { getContentResolver().delete(cameraUri, null, null); } catch (Exception ignored) { }
+            cameraUri = null;
+        }
+    }
+
     @Override
     protected void onActivityResult(int request, int result, Intent data) {
         if (request == PICK_FILE && filePick != null) {
-            Uri[] picked = null;
-            if (result == RESULT_OK && data != null && data.getData() != null) picked = new Uri[]{data.getData()};
-            filePick.onReceiveValue(picked);
+            List<Uri> picked = new ArrayList<>();
+            if (result == RESULT_OK) {
+                if (data != null && data.getClipData() != null) {
+                    ClipData c = data.getClipData();
+                    for (int i = 0; i < c.getItemCount(); i++) if (c.getItemAt(i).getUri() != null) picked.add(c.getItemAt(i).getUri());
+                } else if (data != null && data.getData() != null) {
+                    picked.add(data.getData());
+                }
+                if (picked.isEmpty() && cameraUri != null) { picked.add(cameraUri); cameraUri = null; } // the camera answers with no data
+            }
+            if (picked.isEmpty() || !picked.contains(cameraUri)) dropCameraUri();
+            filePick.onReceiveValue(picked.isEmpty() ? null : picked.toArray(new Uri[0]));
             filePick = null;
             return;
         }

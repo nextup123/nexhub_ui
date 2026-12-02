@@ -71,6 +71,12 @@ export function installAppBridge() {
   window.__nxPermission = (p) => { waiting.splice(0).forEach((r) => r(p)) }
   window.__nxNotificationClick = (id) => { const n = shown.get(Number(id)); if (n && n.onclick) n.onclick() }
 
+  // Copy goes through Android (the WebView's own clipboard is not always allowed).
+  if (bridge.copy) {
+    const writeText = (t) => { bridge.copy(String(t ?? '')); return Promise.resolve() }
+    try { Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { ...(navigator.clipboard || {}), writeText } }) } catch { /* keep the WebView's */ }
+  }
+
   // Status and navigation bars follow the light / dark theme.
   const bars = () => {
     const dark = document.documentElement.dataset.theme === 'dark'

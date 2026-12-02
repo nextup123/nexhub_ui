@@ -64,6 +64,9 @@ call, and sign-in is rate limited. Don't put passwords or keys in `.env.mobile`.
 - Phone numbers, email, WhatsApp and websites open in the phone's own apps.
 - CSV exports and templates save to **Downloads** (Android 10+) or open the share sheet (older).
 - Bulk import can pick a CSV file from the phone.
+- Ticket photos: pick several from the gallery, or take one with the camera (saved in Pictures/Nextup Hub).
+- QR labels and the bill of materials save to Downloads and open straight away, so you can print.
+- Copy buttons (like a new person's temporary password) copy to the phone's clipboard.
 - **Settings → Alerts → Turn on** gives phone notifications for new enquiries and bug reports while
   the app is open or was used a moment ago. Android stops apps in the background, so for alerts at
   any time keep Telegram on.

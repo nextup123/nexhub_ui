@@ -111,3 +111,15 @@
   .tile:hover, .tile:focus { background: var(--surface); }
   .tile:active { background: var(--bg-2); }
 }
+
+/* 1.3: events, people */
+@media (max-width: 760px) {
+  .ev-prio, .ev-reason, .ev-facts .mono, .ev-dl dt, .ev-pick-group > .mono, .visit-date span {
+    font-family: var(--text); text-transform: none; letter-spacing: 0; font-size: 12px; font-weight: 600;
+  }
+  .ev-dl dt, .ev-facts .mono, .ev-pick-group > .mono { font-weight: 500; font-size: 13px; }
+  .toolbar.between { flex-direction: column; align-items: stretch; gap: 10px; }
+  .toolbar.between > .toolbar { flex-wrap: wrap; }
+  .toolbar .search.small { flex: 1 1 100%; }
+  .role-counts { display: flex; flex-wrap: wrap; gap: 8px 12px; }
+}

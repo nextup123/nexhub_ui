@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Icon, plural, timeAgo } from '../ui'
 import { AIcon, AddModal, AssetPage, AssignModal, GROUPS, KindIcon, STATUS, Tag } from '../assets'
+import { ImportModal, StoreItemModal, useInventoryMeta } from '../storeItem'
 
 /**
  * Assets: the whole inventory in front of you. Tick what a project needs (CPU, mouse, servo drives, bolts…)
@@ -16,6 +17,10 @@ export default function Assets(props) {
 const GROUP_NAME = Object.fromEntries(GROUPS)
 
 function AssetsHome({ client, can, go, params, setParams, onError, notify, version }) {
+  const imeta = useInventoryMeta(client, onError)
+  const [itemOpen, setItemOpen] = useState(null) // an inventory line, or 'new'
+  const [importing, setImporting] = useState(false)
+  const stock = can('inventory.manage')
   const [items, setItems] = useState(null)
   const [q, setQ] = useState(params.q || '')
   const [cat, setCat] = useState(params.cat || '')
@@ -24,6 +29,7 @@ function AssetsHome({ client, can, go, params, setParams, onError, notify, versi
   const [tab, setTab] = useState('store')
   const [tagQ, setTagQ] = useState('')
   const manage = can('assets.manage')
+  const reload = () => client.get('/inventory').then((r) => setItems(r.items), onError)
   useEffect(() => { client.get('/inventory').then((r) => setItems(r.items), onError) }, [client, onError, version])
   useEffect(() => { setParams({ q: q || undefined, cat: cat || undefined }) }, [q, cat]) // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -46,7 +52,11 @@ function AssetsHome({ client, can, go, params, setParams, onError, notify, versi
     <div className="page a-home">
       <header className="page-h">
         <div><span className="mono muted">Everything in the store, and where it went</span><h1>Assets</h1></div>
-        {manage && <button className="btn primary" onClick={() => setAssign(true)}><Icon.arrow />Assign to project{sel.size ? ` · ${sel.size}` : ''}</button>}
+        <div className="toolbar a-head-tools">
+          {stock && <button className="btn" onClick={() => setImporting(true)}><Icon.download />Import CSV</button>}
+          {stock && <button className="btn" onClick={() => setItemOpen('new')}><Icon.plus />Add to store</button>}
+          {manage && <button className="btn primary" onClick={() => setAssign(true)}><Icon.arrow />Assign to project{sel.size ? ` · ${sel.size}` : ''}</button>}
+        </div>
       </header>
 
       <div className="seg-ctl a-tabs" role="tablist">
@@ -64,7 +74,7 @@ function AssetsHome({ client, can, go, params, setParams, onError, notify, versi
             {GROUPS.map(([k, l]) => <button key={k} className={cat === k ? 'on' : ''} onClick={() => setCat(k)}>{l}{items ? <small> {counts[k] || 0}</small> : null}</button>)}
           </div>
           {!items ? <p className="loading">Loading the store…</p> : !items.length ? (
-            <p className="empty-s">The store is empty. Add things in the inventory app (or the Inventory page) and they show up here.</p>
+            <p className="empty-s">The store is empty. {stock ? <button className="link-btn" onClick={() => setItemOpen('new')}><Icon.plus />Add the first item</button> : 'Things added in the inventory app show up here.'}</p>
           ) : (
             <div className="st-table" role="table">
               <div className="st-row st-h" role="row">
@@ -75,7 +85,7 @@ function AssetsHome({ client, can, go, params, setParams, onError, notify, versi
               {shown.map((s) => (
                 <div key={s._id} className={`st-row${sel.has(s._id) ? ' on' : ''}`} role="row">
                   {manage ? <label className="st-c"><input type="checkbox" checked={sel.has(s._id)} onChange={() => toggle(s)} disabled={!s.quantity && !sel.has(s._id)} aria-label={`Pick ${s.name}`} /></label> : <span />}
-                  <span className="st-name" onClick={() => manage && s.quantity && toggle(s)}><b>{s.name}</b><small>{[s.ref, GROUP_NAME[s.category], [s.make, s.model].filter(Boolean).join(' '), s.location].filter(Boolean).join(' · ')}</small></span>
+                  <span className="st-name" role="button" tabIndex={0} title="Open: stock in or out, edit, history" onClick={() => setItemOpen(s)} onKeyDown={(e) => { if (e.key === 'Enter') setItemOpen(s) }}><b>{s.name}</b><small>{[s.ref, GROUP_NAME[s.category], [s.make, s.model].filter(Boolean).join(' '), s.location].filter(Boolean).join(' · ')}</small></span>
                   <span className={`st-n${!s.quantity ? ' zero' : s.low ? ' low' : ''}`}>{s.quantity} <small>{s.unit}</small></span>
                   <span className="st-n">{s.inProjects ? <button className="link-btn" title="See the tags" onClick={() => { setTagQ(s.ref); setTab('tags') }}>{s.inProjects}</button> : <span className="muted">–</span>}</span>
                 </div>
@@ -94,6 +104,8 @@ function AssetsHome({ client, can, go, params, setParams, onError, notify, versi
           <button className="btn primary sm" onClick={() => setAssign(true)}><Icon.arrow />Assign to project</button>
         </div>
       )}
+      {itemOpen && <StoreItemModal client={client} meta={imeta} item={itemOpen === 'new' ? null : itemOpen} startCategory={itemOpen === 'new' && cat ? cat : ''} can={can} onClose={() => setItemOpen(null)} onSaved={() => reload()} onError={onError} notify={notify} />}
+      {importing && <ImportModal client={client} meta={imeta} onClose={() => setImporting(false)} onDone={() => reload()} notify={notify} />}
       {assign && <AssignModal client={client} selected={sel} items={items} onClose={() => setAssign(false)} onError={onError}
         onSaved={(r) => { setAssign(false); setSel(new Map()); notify(`${plural(r.pieces, 'piece')} moved to ${r.project.ref}${r.parent ? ` › ${r.parent.name}` : ''}`); client.get('/inventory').then((x) => setItems(x.items), onError) }} />}
     </div>

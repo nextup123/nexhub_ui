@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Avatar, Icon, Modal, fmtDay, fmtDateTime, timeAgo, todayStr } from '../ui'
 import { PastRobotForm, SoftwareForm, SoftwareHistory } from '../records'
+import { LinkedTickets, TIcon, TicketForm, useTicketMeta } from '../tickets'
 
 const PHASES = [
   ['planned', 'Planned'], ['in_build', 'In build'], ['testing', 'Testing'], ['ready', 'Ready to ship'], ['dispatched', 'Dispatched'], ['installed', 'Installed'],
@@ -76,6 +77,8 @@ function UnitDetail({ id, client, user, can, go, people, onBack, onError, notify
   const [adding, setAdding] = useState(null)
   const [blockNote, setBlockNote] = useState(null)
   const [swForm, setSwForm] = useState(false)
+  const [ticket, setTicket] = useState(false)
+  const tmeta = useTicketMeta(client, onError)
   const manage = can('production.manage')
   useEffect(() => { client.get(`/units/${id}`).then((r) => setU(r.unit), onError) }, [client, id, onError, version])
 
@@ -104,6 +107,7 @@ function UnitDetail({ id, client, user, can, go, people, onBack, onError, notify
           <p className="muted">{u.customer?.company ? `For ${u.customer.company}${u.customer.city ? `, ${u.customer.city}` : ''}` : 'For stock'}{u.enquiryRef ? ` · from ${u.enquiryRef}` : ''}
             {u.project && <> · <button className="link-btn inline" onClick={() => go('projects', { id: u.project._id })}><Icon.folder />{u.project.ref} {u.project.name}</button></>}</p>
         </div>
+        {can('tickets.create') && <button className="btn primary unit-ticket" onClick={() => setTicket(true)}><TIcon.ticket />Raise a ticket</button>}
         <div className="unit-phase">
           <span className={`phase ph-${u.phase}`}>{PHASE_LABEL[u.phase]}</span>
           <b>{u.progress.pct}%</b>
@@ -162,6 +166,7 @@ function UnitDetail({ id, client, user, can, go, people, onBack, onError, notify
         </section>
 
         <div className="unit-side">
+          {can('tickets.view') && <LinkedTickets compact noCreate client={client} path={`/units/${u._id}/tickets`} preset={{ kind: 'robot', id: u._id, label: `${u.serial} · ${u.model}` }} user={user} can={can} go={go} onError={onError} notify={notify} version={version} title="Tickets on this robot" empty="A problem in the build? Raise a ticket and a lead puts someone on it." />}
           <section className="card">
             <header className="card-h"><h3>Software</h3>{(manage || (can('projects.log') && u.projectId)) && <button className="link-btn" onClick={() => setSwForm(true)}><Icon.refresh />Update</button>}</header>
             <SoftwareHistory unit={u} />
@@ -197,6 +202,8 @@ function UnitDetail({ id, client, user, can, go, people, onBack, onError, notify
         </div>
       </div>
 
+      {ticket && <TicketForm client={client} meta={tmeta} user={user} can={can} preset={{ kind: 'robot', id: u._id, label: `${u.serial} · ${u.model}` }} onError={onError} onClose={() => setTicket(false)}
+        onSaved={(t) => { setTicket(false); notify(t.ownerId ? `${t.ref} raised` : `${t.ref} raised. HR and your lead have been told.`); go('tickets', { id: t._id }) }} />}
       {swForm && <SoftwareForm client={client} unit={u} onError={onError} onClose={() => setSwForm(false)} onSaved={(nu, same) => { setSwForm(false); setU((x) => ({ ...nu, project: x?.project })); onChanged(); notify(same ? 'Already on that version' : `${nu.serial} is now on ${nu.software.version}`) }} />}
       {adding && (
         <Modal title="Add a stage" onClose={() => setAdding(null)}>

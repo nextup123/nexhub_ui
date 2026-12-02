@@ -1,5 +1,5 @@
 import { ProjectAssets } from '../assets'
-import { ProjectEvents } from '../events'
+import { ProjectTickets, TIcon, TicketForm, useTicketMeta } from '../tickets'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Avatar, Icon, Modal, fmtDay, fmtDateTime, plural, timeAgo, todayStr } from '../ui'
 import { CodeChips, CodeSuggest, EQUIP, EQUIP_SHORT, EQUIP_ST, Marked, PastRobotForm, SeenBefore, SoftwareForm, codesIn, holds, normWord, splitCodes, wordPattern } from '../records'
@@ -343,11 +343,12 @@ function ProjectPage({ id, client, user, can, params, setParams, go, people, onE
   const [data, setData] = useState(null)
   const [freeUnits, setFreeUnits] = useState([])
   const [form, setForm] = useState(null)
+  const tmeta = useTicketMeta(client, onError)
   const [openIds, setOpenIds] = useState(() => new Set(params.e ? [params.e] : []))
   const [noteText, setNoteText] = useState('')
   const [issueFilter, setIssueFilter] = useState('all')
   const [pq, setPq] = useState('')
-  const tab = params.tab || 'overview'
+  const tab = params.tab === 'events' ? 'tickets' : params.tab || 'overview'
   const manage = can('projects.manage')
 
   const load = useCallback(() => client.get(`/projects/${id}`).then(setData, onError), [client, id, onError])
@@ -403,7 +404,7 @@ function ProjectPage({ id, client, user, can, params, setParams, go, people, onE
         </div>
       </header>
 
-      {!(tab === 'events' && params.ev) && <div className="proj-stats">
+      {<div className="proj-stats">
         <div><b>{counts.robots}</b><span>{counts.robots === 1 ? 'robot' : 'robots'}</span></div>
         <div><b>{equipment.length}</b><span>{equipment.length === 1 ? 'piece' : 'pieces'} of equipment</span></div>
         <div className={counts.openIssues ? 'hot' : ''}><b>{counts.openIssues}</b><span>open {counts.openIssues === 1 ? 'problem' : 'problems'}</span></div>
@@ -413,14 +414,14 @@ function ProjectPage({ id, client, user, can, params, setParams, go, people, onE
 
       <div className="toolbar between proj-bar">
         <div className="subtabs inline" role="tablist">
-          {[['overview', 'Overview'], ['events', 'Events'], ...(can('assets.view') ? [['assets', 'Assets']] : []), ['problems', `Problems${issues.length ? ` · ${issues.length}` : ''}`], ['visits', `Site visits${visits.length ? ` · ${visits.length}` : ''}`], ['notes', `Notes${notes.length ? ` · ${notes.length}` : ''}`]].map(([k, l]) => (
+          {[['overview', 'Overview'], ['tickets', 'Tickets'], ...(can('assets.view') ? [['assets', 'Assets']] : []), ['problems', `Problems${issues.length ? ` · ${issues.length}` : ''}`], ['visits', `Site visits${visits.length ? ` · ${visits.length}` : ''}`], ['notes', `Notes${notes.length ? ` · ${notes.length}` : ''}`]].map(([k, l]) => (
             <button key={k} role="tab" aria-selected={tab === k} className={tab === k ? 'on' : ''} onClick={() => setTab(k)}>{l}</button>
           ))}
         </div>
         <div className="toolbar">
-          {tab !== 'overview' && tab !== 'assets' && tab !== 'events' && <div className="search small"><Icon.search /><input value={pq} onChange={(e) => setPq(e.target.value)} placeholder="Search this project" aria-label="Search this project" /></div>}
-          {tab !== 'assets' && tab !== 'events' && can('projects.log') && <button className="btn sm" onClick={() => setForm({ type: 'issue' })}><Icon.wrench />Log a problem</button>}
-          {tab !== 'assets' && tab !== 'events' && can('projects.log') && <button className="btn primary sm" onClick={() => setForm({ type: 'visit' })}><Icon.pin />Log a site visit</button>}
+          {tab !== 'overview' && tab !== 'assets' && tab !== 'tickets' && <div className="search small"><Icon.search /><input value={pq} onChange={(e) => setPq(e.target.value)} placeholder="Search this project" aria-label="Search this project" /></div>}
+          {tab !== 'assets' && tab !== 'tickets' && can('projects.log') && <button className="btn sm" onClick={() => setForm({ type: 'issue' })}><Icon.wrench />Log a problem</button>}
+          {tab !== 'assets' && tab !== 'tickets' && can('projects.log') && <button className="btn primary sm" onClick={() => setForm({ type: 'visit' })}><Icon.pin />Log a site visit</button>}
         </div>
       </div>
 
@@ -442,6 +443,7 @@ function ProjectPage({ id, client, user, can, params, setParams, go, people, onE
                         <span className={`phase ph-${u.phase}`}>{PHASE[u.phase]}</span>
                         {n ? <span className="bad-text small">{plural(n, 'open problem')}</span> : <span className="muted small mono">{u.progress.done}/{u.progress.total}</span>}
                         <span className="pu-tools">
+                          {can('tickets.create') && <button className="icon-btn" onClick={() => setForm({ type: 'ticket', preset: { kind: 'robot', id: u._id, label: `${u.serial} · ${u.model}` } })} aria-label={`Raise a ticket on ${u.serial}`} title="Raise a ticket on this robot"><TIcon.ticket /></button>}
                           {(can('production.manage') || can('projects.log')) && <button className="icon-btn" onClick={() => setForm({ type: 'software', unit: u })} aria-label={`Software on ${u.serial}`} title="Update the software version"><Icon.refresh /></button>}
                           {manage && <button className="icon-btn" onClick={() => removeUnit(u)} aria-label={`Take ${u.serial} off this project`} title="Take off this project"><Icon.close /></button>}
                         </span>
@@ -473,7 +475,7 @@ function ProjectPage({ id, client, user, can, params, setParams, go, people, onE
                         <span className={`eq-kind k-${q.kind}`}>{EQUIP_SHORT[q.kind] || q.kind}</span>
                         <span className="eq-main"><b>{q.name}</b><small>{[q.make, q.model, q.serial && `S/N ${q.serial}`].filter(Boolean).join(' · ') || 'No make or model yet'}{q.supplier ? ` · from ${q.supplier}` : ''}</small>{q.notes && <small className="eq-notes">{q.notes}</small>}</span>
                         <span className="eq-side">{n ? <span className="bad-text small">{plural(n, 'open problem')}</span> : q.status !== 'installed' ? <span className="muted small">{EQUIP_ST[q.status]}</span> : q.installedOn ? <span className="muted small">{fmtDay(q.installedOn, { day: 'numeric', month: 'short', year: 'numeric' })}</span> : null}</span>
-                        {manage ? <span className="pu-tools"><button className="icon-btn" onClick={() => setForm({ type: 'equipment', item: q })} aria-label={`Edit ${q.name}`} title="Edit"><Icon.edit /></button><button className="icon-btn" onClick={() => client.del(`/projects/${id}/equipment/${q._id}`).then(() => { notify(`${q.name} removed`, 'muted'); load() }, onError)} aria-label={`Remove ${q.name}`} title="Remove"><Icon.trash /></button></span> : <span />}
+                        {manage ? <span className="pu-tools"><button className="icon-btn" onClick={() => setForm({ type: 'ticket', preset: { kind: 'equipment', id: q._id, projectId: id, label: `${q.name}${q.make ? ` · ${q.make}` : ''}` } })} aria-label={`Raise a ticket on ${q.name}`} title="Raise a ticket"><TIcon.ticket /></button><button className="icon-btn" onClick={() => setForm({ type: 'equipment', item: q })} aria-label={`Edit ${q.name}`} title="Edit"><Icon.edit /></button><button className="icon-btn" onClick={() => client.del(`/projects/${id}/equipment/${q._id}`).then(() => { notify(`${q.name} removed`, 'muted'); load() }, onError)} aria-label={`Remove ${q.name}`} title="Remove"><Icon.trash /></button></span> : can('tickets.create') ? <span className="pu-tools"><button className="icon-btn" onClick={() => setForm({ type: 'ticket', preset: { kind: 'equipment', id: q._id, projectId: id, label: `${q.name}${q.make ? ` · ${q.make}` : ''}` } })} aria-label={`Raise a ticket on ${q.name}`} title="Raise a ticket"><TIcon.ticket /></button></span> : <span />}
                       </li>
                     )
                   })}
@@ -536,7 +538,7 @@ function ProjectPage({ id, client, user, can, params, setParams, go, people, onE
         </div>
       )}
 
-      {tab === 'events' && <ProjectEvents client={client} project={p} units={units} user={user} can={can} params={params} setParams={setParams} onError={onError} notify={notify} version={version} />}
+      {tab === 'tickets' && <ProjectTickets client={client} project={p} user={user} can={can} go={go} params={params} onError={onError} notify={notify} version={version} />}
 
       {tab === 'assets' && <ProjectAssets client={client} project={p} can={can} go={go} onError={onError} notify={notify} version={version} />}
 
@@ -582,6 +584,7 @@ function ProjectPage({ id, client, user, can, params, setParams, go, people, onE
         </section>
       )}
 
+      {form?.type === 'ticket' && <TicketForm client={client} meta={tmeta} user={user} can={can} preset={form.preset} onError={onError} onClose={() => setForm(null)} onSaved={(t) => { setForm(null); notify(`${t.ref} raised`); go('tickets', { id: t._id }) }} />}
       {form?.type === 'equipment' && <EquipmentForm client={client} project={p} item={form.item} onError={onError} onClose={() => setForm(null)} onSaved={(q) => { setForm(null); notify(`${q.name} saved`); load() }} />}
       {form?.type === 'software' && <SoftwareForm client={client} unit={form.unit} onError={onError} onClose={() => setForm(null)} onSaved={(u, same) => { setForm(null); notify(same ? `${u.serial} was already on that version` : `${u.serial} is now on ${u.software.version}`); load() }} />}
       {form?.type === 'pastRobot' && <PastRobotForm client={client} project={p} onError={onError} onClose={() => setForm(null)} onSaved={(u) => { setForm(null); notify(`${u.serial} added to ${p.ref}`); load() }} />}

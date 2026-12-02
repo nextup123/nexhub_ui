@@ -143,6 +143,22 @@ A project's Assets tab has the same **Assign from store** button. **Find a tag**
   Only founders, HR and the super user see this button.
 - **HR now has every power a founder has** (projects, clients, production, enquiries, bugs, deletes, adding founders).
 
+## Tickets, task lists, bug assignment, adding to the store (1.16, needs hub API 1.15)
+
+- **Events are now Tickets** (menu and phone tabs). **New ticket** on the Tickets page raises one about a robot,
+  project, equipment, tagged asset, store item, client, or nothing in particular. Robots on **Production** have
+  **Raise a ticket** and a "Tickets on this robot" card; assets and project robots/equipment have ticket buttons too.
+- Tabs: **For you** (notifications, bugs included), **My tickets**, **Needs someone** (founders, HR, leads),
+  **Raised by me**, **All open**, **Done**, with search and an "About" filter.
+- On a ticket, a manager presses **Assign** to choose the person in charge and the team under them. The task list
+  shows progress; each task has a status (pending, in progress, on hold, waiting approval, done, not done), a note
+  and its own history.
+- **Bug reports › Assign to someone** picks who fixes it and helpers, with a note. The bug's history shows every
+  hand-over, status change and comment. **Given to me** filters your bugs; the menu badge counts them.
+- **Assets › Add to store** and **Import CSV**: the inventory app's add-item form (group, name, quantity, unit,
+  more details, "Add, then another") and its CSV import with a dry run. Click an item to stock in/out, edit,
+  see its history or delete it.
+
 ## Project events, interns, deleting people (1.15, needs hub API 1.14)
 
 - **Events** (new in the menu, and an **Events** tab on every project). Raise an event (commissioning, problem,

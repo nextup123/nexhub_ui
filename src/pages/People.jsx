@@ -4,9 +4,9 @@ import { Avatar, Icon, Modal, RoleBadge, ROLE_LABEL, fmtDay, isTop, timeAgo } fr
 const ROLE_HELP = {
   founder: 'Everything, including deleting enquiries and robots',
   hr: 'Everything a founder can do: people, attendance, leave, projects, deletes, and giving lead powers',
-  lead: 'Runs a team: production, bug triage, website enquiries, the team’s leave',
-  employee: 'Own attendance and leave, calendar, production stages given to them, projects and events, bug reports',
-  intern: 'Like an employee: own attendance and leave, projects and events, bug reports. Cannot register or move tagged assets',
+  lead: 'Runs a team: production, assigning tickets and bugs, website enquiries, the team’s leave',
+  employee: 'Own attendance and leave, calendar, production stages given to them, projects, tickets (raise and work on them), bug reports',
+  intern: 'Like an employee: own attendance and leave, projects and tickets, bug reports. Cannot register or move tagged assets',
 }
 
 /** Delete for good, after typing the person’s full name. Suspending (switch off) is the undoable option. */
@@ -24,7 +24,7 @@ function DeletePerson({ client, person, onClose, onDone, onError }) {
       <form className="form-grid" onSubmit={go}>
         <div className="span2 del-warn">
           <p><b>This cannot be undone.</b> {person.name.split(' ')[0]} is signed out, can never sign in again, and leaves every list and project team. Their email is freed, so it can be used for a new account.</p>
-          <p className="muted">Everything they did stays readable under their name: attendance, leave, problems, visits, events and history. If they may come back, use <b>Switch off account</b> instead.</p>
+          <p className="muted">Everything they did stays readable under their name: attendance, leave, problems, visits, tickets and history. If they may come back, use <b>Switch off account</b> instead.</p>
         </div>
         <label className="span2"><span className="mono">Type their full name to confirm</span><input value={name} onChange={(e) => setName(e.target.value)} placeholder={person.name} autoFocus /></label>
         <footer className="span2 modal-actions"><span className="grow" /><button type="button" className="btn sm" onClick={onClose}>Cancel</button><button className="btn sm danger-solid" disabled={!ok || busy}><Icon.trash />Delete for good</button></footer>

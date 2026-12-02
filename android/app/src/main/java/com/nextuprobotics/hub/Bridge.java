@@ -61,6 +61,14 @@ public class Bridge {
                     out.write(bytes);
                 }
                 toast("Saved to Downloads: " + clean);
+                // Labels and the bill of materials open straight away (print from the PDF viewer).
+                String n = clean.toLowerCase();
+                if (n.endsWith(".pdf") || n.endsWith(".xlsx")) {
+                    Intent view = new Intent(Intent.ACTION_VIEW);
+                    view.setDataAndType(uri, mime);
+                    view.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_ACTIVITY_NEW_TASK);
+                    try { a.startActivity(view); } catch (Exception ignored) { /* no viewer: it is in Downloads */ }
+                }
             } else {
                 // Android 9 and older: offer it to another app (Drive, email, WhatsApp, Files…).
                 File dir = new File(a.getCacheDir(), "shared");
@@ -84,6 +92,15 @@ public class Bridge {
         String n = name == null ? "" : name.replaceAll("[\\\\/:*?\"<>|\\x00-\\x1f]", "_").trim();
         if (n.isEmpty() || n.startsWith(".")) n = "nextup-file" + n;
         return n.length() > 120 ? n.substring(n.length() - 120) : n;
+    }
+
+    // ---- Copy (temporary passwords) ----
+
+    @JavascriptInterface
+    public void copy(String text) {
+        android.content.ClipboardManager cm = (android.content.ClipboardManager) a.getSystemService(Context.CLIPBOARD_SERVICE);
+        cm.setPrimaryClip(ClipData.newPlainText("Nextup", text == null ? "" : text));
+        if (Build.VERSION.SDK_INT < 33) toast("Copied"); // Android 13+ shows its own message
     }
 
     // ---- Notifications ----
