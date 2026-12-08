@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { Avatar, Icon, RoleBadge, isTop } from '../ui'
 import { IN_APP, push } from '../native'
 
@@ -142,6 +142,64 @@ const WORDS = {
   'apps.manage': 'Add or change the apps',
 }
 
+const SEC_WORDS = {
+  login: 'Signed in', login_failed: 'Wrong password', login_locked: 'Sign-in blocked (too many tries)', login_refused: 'Switched-off account tried to sign in',
+  logout: 'Signed out', logout_all: 'Signed out everywhere', password_changed: 'Changed password', password_change_failed: 'Wrong current password',
+  password_reset: 'Temporary password set', user_added: 'Person added', user_changed: 'Person changed', user_deleted: 'Person deleted',
+  lead_powers: 'Lead powers', setup_done: 'First founder created', setup_key_wrong: 'Wrong setup key', blocked_request: 'Odd request refused',
+  rate_limited: 'Too many requests', robot_key_refused: 'Robot key missing or wrong',
+}
+const ALARM = /failed|locked|refused|wrong|blocked|rate_limited/
+
+// Since 1.19: sign out on every device (lost phone), and for founders, HR and the super user the security log.
+function Security({ client, user, onError, notify }) {
+  const top = isTop(user)
+  const [events, setEvents] = useState(null)
+  const [onlyAlarms, setOnlyAlarms] = useState(false)
+  const load = useCallback(async () => {
+    try { setEvents((await client.raw('GET', '/security/log?limit=300')).events || []) } catch (err) { onError(err) }
+  }, [client, onError])
+  useEffect(() => { if (top) load() }, [top, load])
+  const everywhere = async () => {
+    if (!window.confirm('Sign out on every phone and computer except this one?')) return
+    try { const r = await client.raw('POST', '/auth/logout-all', { keepThis: true }); notify(`Done: ${r.ended} other sign-in${r.ended === 1 ? '' : 's'} ended.`) } catch (err) { onError(err) }
+  }
+  const list = (events || []).filter((e) => !onlyAlarms || ALARM.test(e.type))
+  return (
+    <section className="card">
+      <header className="card-h"><h3>Security</h3><button type="button" className="btn sm" onClick={everywhere}>Sign out on all other devices</button></header>
+      <p className="muted small">Lost a phone or think someone knows your password? Sign out everywhere, then change your password.</p>
+      {top && (
+        <>
+          <header className="card-h" style={{ marginTop: 18 }}><h3>Security log</h3>
+            <label className="small"><input type="checkbox" checked={onlyAlarms} onChange={(e) => setOnlyAlarms(e.target.checked)} /> Only warnings</label>
+            <button type="button" className="btn sm" onClick={load}>Refresh</button>
+          </header>
+          <p className="muted small">Sign-ins, wrong passwords, blocked tries and changes to people, kept for 180 days. "Place" is a code for the internet address: the same code means the same place.</p>
+          {!events ? <p className="muted">Loading…</p> : !list.length ? <p className="muted">Nothing yet.</p> : (
+            <div className="tbl-wrap">
+              <table className="tbl">
+                <thead><tr><th>When</th><th>What</th><th>Who</th><th>Details</th><th>Place</th></tr></thead>
+                <tbody>
+                  {list.map((e) => (
+                    <tr key={e._id} className={ALARM.test(e.type) ? 'warn' : ''}>
+                      <td className="mono small">{new Date(e.at).toLocaleString()}</td>
+                      <td>{SEC_WORDS[e.type] || e.type}</td>
+                      <td>{e.name || e.email || '—'}</td>
+                      <td className="small">{e.detail}</td>
+                      <td className="mono small" title={e.agent}>{e.ip}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </>
+      )}
+    </section>
+  )
+}
+
 export default function Settings({ client, user, can, onError, notify }) {
   const [p, setP] = useState({ name: user.name, phone: user.phone || '' })
   const [pw, setPw] = useState({ current: '', password: '', again: '' })
@@ -185,6 +243,7 @@ export default function Settings({ client, user, can, onError, notify }) {
           </form>
         </section>
       </div>
+      <Security client={client} user={user} onError={onError} notify={notify} />
       <Alerts client={client} user={user} can={can} onError={onError} notify={notify} />
       <section className="card">
         <header className="card-h"><h3>What your role can do</h3><RoleBadge role={user.role} leadPowers={!!user.leadPowers} /></header>

@@ -326,3 +326,28 @@
 .tk-add .btn { height: 38px; }
 .chip-select.ev-status-sel { height: 36px; font-size: 13.5px; font-weight: 500; }
 .form-grid .search input, .tk-subject .search input, .ev-picker .search input { border: 0 !important; height: 36px !important; padding: 0 !important; background: none !important; box-shadow: none !important; }
+
+/* 1.18: departments on tickets, pings, the person in charge */
+.tk-dept-in { min-width: 0; width: 150px; height: 32px; padding: 0 10px; border: 1px solid var(--line-2); border-radius: 8px; background: var(--surface); color: var(--ink); font: inherit; font-size: 13px; }
+.tk-dept-grid { display: grid; gap: 8px; padding: 12px; border: 1px solid var(--line); border-radius: 12px; background: var(--bg); }
+.tk-dept-grid > .mono { font-size: 11px; line-height: 1.5; }
+.tk-dept-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.tk-dept-row > span { display: inline-flex; align-items: center; gap: 8px; font-size: 14px; }
+.tk-inline { display: inline-flex; align-items: center; gap: 6px; }
+.tk-ping { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; width: 100%; }
+.tk-ping select, .tk-ping input { height: 32px; border: 1px solid var(--line-2); border-radius: 8px; background: var(--surface); color: var(--ink); font: inherit; font-size: 13px; padding: 0 10px; }
+.tk-ping input { flex: 1 1 220px; }
+.tk-hidden-note { display: flex; align-items: center; gap: 6px; margin: 4px 0 8px; }
+.tk-dept-group + .tk-dept-group { margin-top: 10px; }
+.tk-dept-group h4 { display: flex; align-items: center; gap: 10px; margin: 6px 0; font-size: 13px; font-weight: 500; }
+.tk-dept-chip { display: inline-flex; align-items: center; height: 22px; padding: 0 9px; border-radius: 999px; font-size: 12px; font-weight: 600; color: var(--on-ink); background: var(--on); }
+.tk-dept-chip.general { color: var(--ink-2); background: var(--bg-2); }
+.tk-dept-chip.sm { height: 18px; padding: 0 7px; font-size: 11px; margin-left: 8px; }
+.tk-only { max-width: 190px; }
+.tk-powers { display: inline-flex; align-items: center; gap: 5px; font-size: 12px; color: var(--st-progress); white-space: nowrap; }
+.ev-head-side { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: flex-end; }
+.ev-sys svg { width: 13px; height: 13px; vertical-align: -2px; margin-right: 4px; color: var(--accent); }
+@media (max-width: 760px) {
+  .tk-dept-in { width: 120px; }
+  .tk-ping { flex-direction: column; align-items: stretch; }
+}

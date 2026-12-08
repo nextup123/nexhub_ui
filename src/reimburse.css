@@ -1,0 +1,142 @@
+/* Reimbursement claims and the HR policy panel (dashboard 1.18). Same tokens as the rest of the hub. */
+.rb-tabs { margin: 4px 0 14px; }
+.rb-tabs em { font-style: normal; font-size: 11px; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 999px; display: inline-grid; place-items: center; color: #fff; background: var(--accent); }
+.rb-list { list-style: none; margin: 0; padding: 0; }
+.rb-list li + li { border-top: 1px solid var(--line); }
+.rb-list button { width: 100%; display: flex; align-items: center; gap: 14px; padding: 14px 6px; text-align: left; }
+.rb-list button:hover { background: var(--bg-2); }
+.rb-main { flex: 1; min-width: 0; display: grid; gap: 3px; }
+.rb-main b { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rb-amt { display: grid; justify-items: end; gap: 2px; font-variant-numeric: tabular-nums; }
+
+.rb-page { max-width: 1180px; }
+.rb-form { display: grid; gap: 16px; }
+.rb-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
+.rb-head h2 { margin: 4px 0; font: 600 clamp(22px, 2.2vw, 30px)/1.15 var(--display); letter-spacing: -0.02em; }
+.rb-head-side { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+.rb-save { padding-top: 8px; }
+.rb-sec { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 16px 18px; display: grid; gap: 10px; }
+.rb-sec h3 { margin: 0; font-size: 15px; font-weight: 600; }
+.rb-sec p { margin: 0; }
+.rb-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px 14px; }
+.rb-field { display: grid; gap: 5px; min-width: 0; }
+.rb-field.wide { grid-column: span 2; }
+.rb-field span { font-size: 11px; letter-spacing: 0.03em; }
+.rb-form input, .rb-form select, .pol input, .pol select, .pol textarea, .co-add input, .co-add select, .half-row select {
+  height: 36px; min-width: 0; width: 100%; padding: 0 10px; border: 1px solid var(--line-2); border-radius: 8px; background: var(--surface); color: var(--ink); font: inherit; font-size: 14px;
+}
+.pol textarea, .rb-form textarea { height: auto; padding: 8px 10px; }
+.rb-form input:focus, .pol input:focus, .pol textarea:focus { outline: none; border-color: var(--accent); }
+.rb-form .num, .rb-form td.num, .tbl td.num, .tbl th.num { text-align: right; font-variant-numeric: tabular-nums; }
+.rb-form .check, .pol .check, .half-row .check { display: flex; align-items: center; gap: 8px; font-size: 14px; color: var(--ink-2); }
+.rb-form .check input, .pol .check input, .half-row .check input { width: 16px; height: 16px; accent-color: var(--accent); flex: none; }
+
+.rb-table { display: grid; gap: 6px; }
+.rb-tr { display: grid; gap: 8px; align-items: center; }
+.rb-ex .rb-tr { grid-template-columns: 28px 150px minmax(160px, 2fr) minmax(130px, 1.2fr) 120px minmax(110px, 1fr) 34px; }
+.rb-bk .rb-tr { grid-template-columns: 28px 150px minmax(110px, 1fr) minmax(110px, 1fr) minmax(140px, 1.4fr) 90px 110px 34px; }
+.rb-th { font: 500 10.5px var(--mono); letter-spacing: 0.05em; text-transform: uppercase; color: var(--ink-3); }
+.rb-n { color: var(--ink-3); font-size: 13px; text-align: center; }
+.rb-calc { font-size: 14px; }
+.rb-tot { display: flex !important; align-items: center; gap: 12px; padding-top: 6px; border-top: 1px solid var(--line); }
+.rb-tot span { margin-left: auto; color: var(--ink-2); font-size: 13.5px; }
+.rb-tot b { min-width: 120px; text-align: right; font-variant-numeric: tabular-nums; }
+.rb-sum { margin: 0; display: grid; gap: 0; max-width: 560px; margin-left: auto; width: 100%; }
+.rb-sum div { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 8px 0; border-bottom: 1px solid var(--line); }
+.rb-sum dt { color: var(--ink-2); font-size: 14px; }
+.rb-sum dd { margin: 0; font-variant-numeric: tabular-nums; }
+.rb-sum dd input { width: 140px; }
+.rb-sum .net { border-bottom: 0; }
+.rb-sum .net dt, .rb-sum .net dd { font-weight: 700; color: var(--ink); font-size: 16px; }
+.rb-docs { display: grid; gap: 6px; }
+.rb-doc { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; align-items: center; }
+.rb-doc input:not([type=checkbox]) { max-width: 320px; }
+.rb-doc:has(input:not([type=checkbox]):not([type=number])) { grid-template-columns: auto minmax(0, 1fr) auto; }
+.rb-pages { display: inline-flex; align-items: center; gap: 6px; }
+.rb-pages input { width: 70px; }
+.rb-files { display: grid; gap: 8px; padding-top: 8px; border-top: 1px solid var(--line); }
+.rb-files ul, .rb-files-ro, .rb-doclist { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
+.rb-files li, .rb-doclist li { display: flex; align-items: center; gap: 8px; font-size: 14px; }
+.rb-files .btn { justify-self: start; }
+.rb-decl span { line-height: 1.5; }
+.rb-decl { align-items: flex-start !important; }
+.rb-decl input { margin-top: 3px; }
+.rb-warn { display: flex; gap: 8px; align-items: center; margin: 0; padding: 10px 14px; border-radius: 10px; color: var(--st-progress); background: color-mix(in srgb, var(--st-progress) 10%, transparent); font-size: 14px; }
+.rb-reject, .rb-ok { margin: 6px 0 0; padding: 10px 14px; border-radius: 10px; font-size: 14px; }
+.rb-reject { color: var(--st-bad, #c0392b); background: color-mix(in srgb, var(--st-bad, #c0392b) 9%, transparent); }
+.rb-ok { color: var(--st-good, #1f8a4c); background: color-mix(in srgb, var(--st-good, #1f8a4c) 9%, transparent); }
+.rb-actions { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+.rb-money { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 1px; background: var(--line); border: 1px solid var(--line); border-radius: 14px; overflow: hidden; }
+.rb-money div { background: var(--surface); padding: 12px 16px; display: grid; gap: 4px; }
+.rb-money b { font: 600 20px var(--display); font-variant-numeric: tabular-nums; }
+.rb-pay { display: grid; grid-template-columns: 130px 160px 120px minmax(0, 1fr) auto; gap: 8px; }
+.rb-ro tr.tot td { font-weight: 600; }
+.rb-hist { margin: 0; padding-left: 18px; display: grid; gap: 6px; font-size: 14px; }
+.rb-decide { border-color: var(--accent); }
+
+/* HR policy panel */
+.pol { display: grid; gap: 14px; }
+.pol-sec { display: grid; gap: 8px; padding-top: 12px; border-top: 1px solid var(--line); }
+.pol-sec h4 { margin: 0; font-size: 14px; font-weight: 600; }
+.pol-sec p { margin: 0; }
+.pol-types { display: grid; gap: 10px; }
+.pol { min-width: 0; }
+.pol-type { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 8px; border-radius: 10px; background: var(--bg); }
+.pol-type > .pol-name { flex: 1 1 170px; width: auto; }
+.pol-type > .pol-short { flex: 0 0 64px; width: 64px; }
+.pol-type > select { flex: 1 1 230px; width: auto; }
+.pol-type .check { white-space: nowrap; }
+.pol-type.off { opacity: 0.6; }
+.pol-rule { flex-basis: 100%; }
+.pol-num { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: var(--ink-2); white-space: nowrap; }
+.pol-num input { width: 82px; }
+.pol-row { display: flex; flex-wrap: wrap; gap: 10px 18px; align-items: center; }
+.pol-row input[type=date], .pol-row input[type=time] { width: auto; }
+.pol-row > input:not([type]) { width: 220px; }
+.pol-row > select { width: auto; }
+.pol-days { display: inline-flex; gap: 4px; }
+.pol-day { display: inline-grid; place-items: center; width: 44px; height: 34px; border: 1px solid var(--line-2); border-radius: 8px; font-size: 13px; cursor: pointer; }
+.pol-day input { display: none; }
+.pol-day.on { background: var(--on); color: var(--on-ink); border-color: transparent; font-weight: 600; }
+.pol-rules { margin: 0; padding: 0; list-style: none; display: grid; gap: 8px; }
+.pol-rules li { display: grid; gap: 2px; font-size: 14px; }
+.pol-rules li span:last-child { color: var(--ink-2); }
+.pol-hols { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
+.pol-hols li { display: grid; grid-template-columns: 130px minmax(0, 1fr) 80px 34px; gap: 8px; align-items: center; font-size: 14px; padding: 4px 0; }
+.pol-cats { display: grid; gap: 6px; }
+.pol-hist { margin: 0; padding-left: 18px; font-size: 13px; display: grid; gap: 4px; }
+
+/* Leave page additions */
+.page-h-actions { display: flex; gap: 10px; flex-wrap: wrap; }
+.kpi.dim { opacity: 0.6; }
+.half-row { display: flex; gap: 14px; align-items: center; flex-wrap: wrap; }
+.half-row select { width: auto; }
+.co-days { display: inline-grid; place-items: center; width: 30px; height: 30px; border-radius: 50%; background: var(--on); color: var(--on-ink); font-weight: 600; font-size: 13px; }
+.co-add { display: grid; grid-template-columns: 1fr 1fr 150px 120px 2fr auto; gap: 8px; align-items: center; margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--line); }
+.co-add > span { grid-column: 1 / -1; font-size: 11px; }
+
+@media (max-width: 980px) {
+  .rb-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .co-add { grid-template-columns: 1fr 1fr; }
+  .co-add button { grid-column: span 2; }
+}
+@media (max-width: 760px) {
+  .rb-grid { grid-template-columns: 1fr; }
+  .rb-field.wide { grid-column: auto; }
+  .rb-th { display: none; }
+  /* Each expense or trip becomes a small card on the phone. */
+  .rb-ex .rb-tr:not(.rb-tot), .rb-bk .rb-tr:not(.rb-tot) { grid-template-columns: 24px 1fr 1fr 34px; padding: 10px 8px; border: 1px solid var(--line); border-radius: 10px; }
+  .rb-ex .rb-tr:not(.rb-th):not(.rb-tot) > :nth-child(3), .rb-bk .rb-tr:not(.rb-th):not(.rb-tot) > :nth-child(5) { grid-column: 2 / 4; }
+  .rb-tot { flex-wrap: wrap; }
+  .rb-money { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .rb-pay { grid-template-columns: 1fr 1fr; }
+  .rb-pay button { grid-column: span 2; }
+  .rb-doc, .rb-doc:has(input:not([type=checkbox]):not([type=number])) { grid-template-columns: 1fr auto; }
+  .rb-list button { flex-wrap: wrap; }
+  .rb-amt { margin-left: auto; }
+  .tbl.rb-ro { font-size: 13px; }
+  .pol-hols li { grid-template-columns: 100px 1fr 34px; }
+  .pol-hols li .small { display: none; }
+  .co-add { grid-template-columns: 1fr; }
+  .co-add button { grid-column: auto; }
+}

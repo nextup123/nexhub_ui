@@ -125,7 +125,8 @@ whoever is signed in.
 - `src/native.js`, `android/`, `ANDROID.md`: the Android app
 - `src/App.jsx`: menu and pages; `src/Login.jsx`: sign-in, setup, change password
 - `src/pages/`: one file per page (`Projects.jsx` for projects, problems, site visits and search,
-  `Clients.jsx`, `Import.jsx` for the bulk import)
+  `Clients.jsx`, `Import.jsx` for the bulk import, `Reimbursements.jsx` for expense claims)
+- `src/hrPolicy.jsx`: HR's policy panel (leave rules, comp off, work week, holidays, reimbursement settings)
 - `src/records.jsx`: error codes, "seen before", equipment kinds, robot software forms
 - `src/ui.jsx`: icons, avatars, dates (always in the company's time zone)
 - `src/styles.css`, `src/app.css`: same fonts and logo blue as the website, softer contrast, light and dark
@@ -134,6 +135,35 @@ whoever is signed in.
 The Assets page opens on the **Store**: every inventory item, from every group, with how many are in the store and how many are out in projects.
 Tick the items you need and press **Assign to project**. Pick the project (and optionally a component, or a new one), set how many of each, and assign.
 A project's Assets tab has the same **Assign from store** button. **Find a tag** opens any tag, typed or scanned.
+
+## Security (1.19, needs hub API 1.18; app 1.7.0)
+
+- Built pages and the Android app carry a Content-Security-Policy: only the app's own scripts run (the theme
+  snippet in index.html is allowed by its hash, computed at build time in vite.config.js), no plugins, no frames.
+  `npm run dev` has none (the dev server needs inline scripts).
+- Ticket photos load through the signed-in client (`client.image`, `PhotoImg` in tickets.jsx): the hub no longer
+  serves them to a bare link. "Open full size" became "Save full size".
+- Settings → Security: "Sign out on all other devices" for everyone; the security log (sign-ins, wrong
+  passwords, lock-outs, changes to people) with an "Only warnings" filter for founders, HR and the super user.
+- App: notifications are private on the lock screen (a locked phone shows "Nextup hub: New update").
+
+## Departments on tickets, HR policy, reimbursements (1.18, needs hub API 1.17; app 1.6.0)
+
+- **Tickets**: in **People** on a ticket, each team member gets a department (Software, Electrical, Mechanical…).
+  Tasks are grouped by department; members see only their department's tasks (plus general ones and their own)
+  and move only their own tasks, or take an open one of their department. The person in charge sees a crown
+  ("You are in charge"), changes the status, builds tasks and the team, and presses **Ask for status** (a whole
+  department, or everyone with an open task) or **Ask … for an update** on one task. Updates can be posted for one
+  department only. Members press **Ask for approval** when their part is done.
+- **Leave › HR policy** (HR, founders): leave types and their rules, comp off, work week and office hours,
+  holidays, bike rate and expense categories. Everyone else sees **Leave policy** (read-only). Leave cards show
+  each type's rule; half days ask for morning or afternoon. A **Comp off** card lists credits; HR adds or
+  removes one there.
+- **Reimbursements** (menu, People group): **New claim** opens the expense form (as on paper: employee details,
+  expenses, bike trips at the company rate, advance, documents, declaration, bill photos). It saves as you type;
+  **Send to HR** when done. HR has **To decide** and **All claims** with totals (approved, reimbursed, still due),
+  approves (maybe less, with a reason) or rejects with a reason, and records payments. Approved claims have
+  **Print form (PDF)**: the filled-in form to sign. Leads see their team's claims under **My team**.
 
 ## Lead powers and HR (1.14, needs hub API 1.13)
 

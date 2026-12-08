@@ -799,3 +799,4 @@ button.cg-name:hover > svg:last-child { opacity: 1; transform: translateX(2px); 
   .toast { bottom: calc(96px + env(safe-area-inset-bottom)); }
   .alerts { bottom: calc(96px + env(safe-area-inset-bottom)) !important; }
 }
+.tbl tr.warn td { background: color-mix(in srgb, #d97706 8%, transparent); }

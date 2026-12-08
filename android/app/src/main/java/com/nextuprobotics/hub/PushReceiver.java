@@ -66,7 +66,10 @@ public class PushReceiver extends BroadcastReceiver {
                 .setShowWhen(true)
                 .setWhen(System.currentTimeMillis())
                 .setCategory(Notification.CATEGORY_MESSAGE)
-                .setVisibility(Notification.VISIBILITY_PUBLIC); // the whole text on the lock screen
+                // Since 1.7: on a locked phone only "Nextup hub" shows; the text appears once it is unlocked
+                // (customer names and project details stay off the lock screen).
+                .setVisibility(Notification.VISIBILITY_PRIVATE)
+                .setPublicVersion(Bridge.lockScreenVersion(c));
         nm.notify(tag, 1, b.build());
         wakeScreen(c);
     }
@@ -75,7 +78,7 @@ public class PushReceiver extends BroadcastReceiver {
         if (Build.VERSION.SDK_INT < 26 || nm.getNotificationChannel(Bridge.CHANNEL) != null) return;
         NotificationChannel ch = new NotificationChannel(Bridge.CHANNEL, c.getString(R.string.alerts_channel), NotificationManager.IMPORTANCE_HIGH);
         ch.setDescription("Tickets for you, new website enquiries and bug reports");
-        ch.setLockscreenVisibility(Notification.VISIBILITY_PUBLIC);
+        ch.setLockscreenVisibility(Notification.VISIBILITY_PRIVATE);
         ch.enableVibration(true);
         nm.createNotificationChannel(ch);
     }

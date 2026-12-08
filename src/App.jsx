@@ -15,6 +15,7 @@ import Bugs from './pages/Bugs'
 import Enquiries from './pages/Enquiries'
 import Attendance from './pages/Attendance'
 import Leave from './pages/Leave'
+import Reimbursements from './pages/Reimbursements'
 import Calendar from './pages/Calendar'
 import People from './pages/People'
 import Settings from './pages/Settings'
@@ -35,7 +36,7 @@ function useTheme() {
 }
 
 // The page lives in the address (#/production?id=…) so a reload or a shared link opens the same thing.
-const SECTIONS = ['home', 'tickets', 'projects', 'assets', 'clients', 'production', 'bugs', 'enquiries', 'attendance', 'leave', 'calendar', 'people', 'settings', 'import']
+const SECTIONS = ['home', 'tickets', 'projects', 'assets', 'clients', 'production', 'bugs', 'enquiries', 'attendance', 'leave', 'reimbursements', 'calendar', 'people', 'settings', 'import']
 function readHash() {
   const [raw, query = ''] = window.location.hash.replace(/^#\/?/, '').split('?')
   const path = raw === 'events' ? 'tickets' : raw // the 1.14 name of the page
@@ -295,6 +296,7 @@ export default function App() {
     if (a.kind === 'enquiry') go('enquiries', { tab: 'inbox', id: a.id })
     else if (a.kind === 'bug') go('bugs', { n: a.id })
     else if (a.kind === 'event' || a.kind === 'ticket') go('tickets', { id: a.id })
+    else if (a.kind === 'reimbursement') go('reimbursements', { id: a.id })
   }
 
   if (!session) {
@@ -324,15 +326,16 @@ export default function App() {
     { group: 'People', items: [
       { key: 'attendance', label: 'Attendance', icon: <Icon.clock /> },
       { key: 'leave', label: 'Leave', icon: <Icon.leave />, count: b.approvals || null, hot: true },
+      can('reimburse.self') && { key: 'reimbursements', label: 'Reimbursements', icon: <Icon.note />, count: b.claimsWaiting || null, hot: true },
       { key: 'calendar', label: 'Calendar', icon: <Icon.calendar /> },
       { key: 'people', label: can('users.manage') ? 'People' : 'Directory', icon: <Icon.users /> },
-    ] },
+    ].filter(Boolean) },
     can('data.import') && { group: 'Super user', items: [{ key: 'import', label: 'Bulk import', icon: <Icon.download /> }] },
   ].filter((g) => g && g.items.length)
 
   const pageProps = { client, user, can, go, params: route.params, setParams: (p) => setParams(route.view, p), onError, notify, version, refreshBadges, badges }
-  const pages = { home: Home, tickets: Tickets, projects: Projects, assets: Assets, clients: Clients, import: Import, production: Production, bugs: Bugs, enquiries: Enquiries, attendance: Attendance, leave: Leave, calendar: Calendar, people: People, settings: Settings }
-  const allowed = { tickets: can('tickets.view'), projects: can('projects.view'), assets: can('assets.view'), clients: can('clients.view'), import: can('data.import'), production: can('production.view'), bugs: can('bugs.view'), enquiries: can('enquiries.view') }
+  const pages = { home: Home, tickets: Tickets, projects: Projects, assets: Assets, clients: Clients, import: Import, production: Production, bugs: Bugs, enquiries: Enquiries, attendance: Attendance, leave: Leave, reimbursements: Reimbursements, calendar: Calendar, people: People, settings: Settings }
+  const allowed = { tickets: can('tickets.view'), projects: can('projects.view'), assets: can('assets.view'), clients: can('clients.view'), import: can('data.import'), production: can('production.view'), bugs: can('bugs.view'), enquiries: can('enquiries.view'), reimbursements: can('reimburse.self') }
   const view = allowed[route.view] === false ? 'home' : route.view
   const Page = pages[view] || Home
   viewRef.current = view
@@ -391,7 +394,7 @@ export default function App() {
           {alerts.map((a) => (
             <div key={a.key} className={`alert alert-${a.kind}`}>
               <button className="alert-open" onClick={() => goRef.current(a)}>
-                {a.kind === 'bug' ? <Icon.bug /> : a.kind === 'event' || a.kind === 'ticket' ? <TIcon.ticket /> : <Icon.inbox />}
+                {a.kind === 'bug' ? <Icon.bug /> : a.kind === 'event' || a.kind === 'ticket' ? <TIcon.ticket /> : a.kind === 'reimbursement' ? <Icon.note /> : <Icon.inbox />}
                 <span><b>{a.title}</b>{a.body && <small>{a.body}</small>}</span>
               </button>
               <button className="icon-btn" aria-label="Dismiss" onClick={() => setAlerts((list) => list.filter((x) => x.key !== a.key))}><Icon.close /></button>

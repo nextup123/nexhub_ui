@@ -138,6 +138,13 @@ public class Bridge {
         a.js("window.__nxPermission && window.__nxPermission('" + notificationPermission() + "')");
     }
 
+    /** What a locked phone shows instead of the message: no names, no details. */
+    static Notification lockScreenVersion(Context c) {
+        Notification.Builder p = Build.VERSION.SDK_INT >= 26 ? new Notification.Builder(c, CHANNEL) : new Notification.Builder(c);
+        return p.setSmallIcon(R.drawable.ic_stat).setColor(0xFF2468D2)
+                .setContentTitle("Nextup hub").setContentText("New update. Unlock to read it.").build();
+    }
+
     @JavascriptInterface
     public void notify(int id, String title, String body) {
         if (!"granted".equals(notificationPermission())) return;
@@ -159,7 +166,10 @@ public class Bridge {
                 .setContentText(body)
                 .setStyle(new Notification.BigTextStyle().bigText(body))
                 .setContentIntent(tap)
-                .setVisibility(Notification.VISIBILITY_PUBLIC)
+                // Since 1.7: on a locked phone only "Nextup hub" shows; the text appears once it is unlocked
+                // (customer names and project details stay off the lock screen).
+                .setVisibility(Notification.VISIBILITY_PRIVATE)
+                .setPublicVersion(Bridge.lockScreenVersion(a))
                 .setAutoCancel(true);
         nm.notify(id, b.build());
     }

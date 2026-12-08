@@ -38,14 +38,14 @@ export default function Tickets({ client, user, can, go, params, setParams, onEr
   }
 
   const openTicket = (id) => go('tickets', { id })
-  const openNote = (n) => (n.kind === 'bug' ? go('bugs', { n: n.bugNumber }) : openTicket(n.eventId))
+  const openNote = (n) => (n.kind === 'bug' ? go('bugs', { n: n.bugNumber }) : n.kind === 'reimbursement' ? go('reimbursements', { id: n.claimId }) : openTicket(n.eventId))
   const readAll = async () => { try { await client.post('/notifications/inbox/read', { all: true }); loadBox(); refreshBadges() } catch (err) { onError(err) } }
   const unread = box?.unread || 0
   // Several notifications about one ticket (or bug) show as one line (the newest), with how many there were.
   const grouped = []
   const seen = new Map()
   for (const n of box?.items || []) {
-    const key = n.kind === 'bug' ? `bug:${n.bugNumber}` : n.eventId
+    const key = n.kind === 'bug' ? `bug:${n.bugNumber}` : n.kind === 'reimbursement' ? `rmb:${n.claimId}` : n.eventId
     const g = seen.get(key)
     if (g) { g.count += 1; if (!n.readAt) g.unread += 1; continue }
     const row = { ...n, count: 1, unread: n.readAt ? 0 : 1 }
@@ -95,7 +95,7 @@ export default function Tickets({ client, user, can, go, params, setParams, onEr
               <button onClick={() => openNote(n)}>
                 <Avatar name={n.by} size={32} />
                 <span className="ev-in-main">
-                  <span className="ev-in-top">{n.kind === 'bug' ? <span className="ev-reason k-bug">Bug</span> : null}<span className={`ev-reason r-${n.reason}`}>{reasonLabel[n.reason] || 'Update'}</span><b>{n.title}</b></span>
+                  <span className="ev-in-top">{n.kind === 'bug' ? <span className="ev-reason k-bug">Bug</span> : n.kind === 'reimbursement' ? <span className="ev-reason k-bug">Claim</span> : null}<span className={`ev-reason r-${n.reason}`}>{reasonLabel[n.reason] || 'Update'}</span><b>{n.title}</b></span>
                   <small>{n.body}</small>
                   <small className="muted">{n.projectName}{n.count > 1 ? ` · ${n.count} notifications` : ''}</small>
                 </span>

@@ -117,6 +117,7 @@ export function createClient({ hub, token, userId, saved = null }) {
   // A check sends the ETag of what we have: the hub answers "304, same" with no data when nothing changed.
   const FRESH_MS = 5 * 60000
   const cache = new Map() // key -> { data, etag, at, state }
+  const images = new Map() // photo path -> Promise<blob: url>
   const inflight = new Map() // key -> promise
   const listeners = new Set()
   let gen = 0
@@ -233,8 +234,22 @@ export function createClient({ hub, token, userId, saved = null }) {
     },
     /** Signing out: forget this person's saved pages on this device. */
     forget: () => (saved && scope ? saved.forgetSaved(scope) : Promise.resolve()),
-    /** The full address of a hub path, for <img> tags (event photos). */
+    /** The full address of a hub path. */
     url: (path) => base + path,
+    /**
+     * A ticket photo as a local blob: address (since 1.19 photos need the sign-in token, so a plain
+     * <img src> to the hub no longer works). Kept in memory for this session.
+     */
+    image(path) {
+      if (!images.has(path)) {
+        const p = fetch(base + path, { headers: { Authorization: `Bearer ${token}` } })
+          .then((res) => { if (!res.ok) throw new ApiError('Photo not available', res.status); return res.blob() })
+          .then((b) => URL.createObjectURL(b))
+        p.catch(() => images.delete(path))
+        images.set(path, p)
+      }
+      return images.get(path)
+    },
     async download(path, query, filename) {
       const res = await fetch(base + path + qs(query), { headers: { Authorization: `Bearer ${token}` } })
       if (!res.ok) throw new ApiError('Download failed', res.status)

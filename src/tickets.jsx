@@ -74,18 +74,36 @@ async function uploadPhoto(client, ticketId, p) {
   throw last
 }
 
+// Photos are loaded with the sign-in token (the hub no longer serves them to a bare link).
+function PhotoImg({ client, path, alt }) {
+  const [src, setSrc] = useState('')
+  const [failed, setFailed] = useState(false)
+  useEffect(() => {
+    let live = true
+    setFailed(false)
+    client.image(path).then((u) => { if (live) setSrc(u) }, () => { if (live) setFailed(true) })
+    return () => { live = false }
+  }, [client, path])
+  if (failed) return <span className="muted small">Photo not available</span>
+  return src ? <img src={src} alt={alt} /> : <span className="muted small">Loading…</span>
+}
 function Thumb({ client, photo, onOpen }) {
   return (
     <button type="button" className="ev-thumb" onClick={() => onOpen(photo)} title={photo.name}>
-      <img src={client.url(`/ticket-photos/${photo.id}?size=thumb`)} alt={photo.name} loading="lazy" />
+      <PhotoImg client={client} path={`/ticket-photos/${photo.id}?size=thumb`} alt={photo.name} />
     </button>
   )
 }
 function PhotoViewer({ client, photo, onClose }) {
+  const [busy, setBusy] = useState(false)
+  const save = async () => {
+    setBusy(true)
+    try { await client.download(`/ticket-photos/${photo.id}`, undefined, photo.name) } catch { /* shown as nothing saved */ } finally { setBusy(false) }
+  }
   return (
     <Modal title={photo.name} onClose={onClose} wide>
-      <div className="ev-viewer"><img src={client.url(`/ticket-photos/${photo.id}`)} alt={photo.name} /></div>
-      <footer className="modal-actions"><span className="grow" /><a className="btn sm" href={client.url(`/ticket-photos/${photo.id}`)} target="_blank" rel="noreferrer">Open full size</a></footer>
+      <div className="ev-viewer"><PhotoImg client={client} path={`/ticket-photos/${photo.id}`} alt={photo.name} /></div>
+      <footer className="modal-actions"><span className="grow" /><button type="button" className="btn sm" onClick={save} disabled={busy}>{busy ? 'Saving…' : 'Save full size'}</button></footer>
     </Modal>
   )
 }
@@ -285,16 +303,36 @@ export function TicketForm({ client, meta, user, can, ticket, preset, onClose, o
   )
 }
 
+/** A department of a ticket's work: pick a known one or type another. */
+function DeptInput({ meta, value, onChange, label = 'Department', id }) {
+  const listId = `dept-${id || 'x'}`
+  return (
+    <>
+      <input className="tk-dept-in" list={listId} value={value} onChange={(e) => onChange(e.target.value)} placeholder="General" aria-label={label} />
+      <datalist id={listId}>{(meta?.departments || []).map((d) => <option key={d} value={d} />)}</datalist>
+    </>
+  )
+}
+const deptOfTeam = (meta, team) => (meta?.departments || []).find((d) => d.toLowerCase() === String(team || '').toLowerCase()) || ''
+
 function AssignForm({ client, ticket, meta, onClose, onSaved, onError }) {
   const [ids, setIds] = useState((ticket.assignees || []).map((a) => a.userId))
   const [owner, setOwner] = useState(ticket.ownerId || '')
   const [note, setNote] = useState('')
   const [busy, setBusy] = useState(false)
+  const was = Object.fromEntries((ticket.assignees || []).map((a) => [a.userId, a.department || '']))
+  const [depts, setDepts] = useState(was)
+  const person = (id) => (meta?.people || []).find((p) => p._id === id)
+  const deptFor = (id) => (id in depts ? depts[id] : deptOfTeam(meta, person(id)?.team))
   const save = async () => {
     const before = new Set((ticket.assignees || []).map((a) => a.userId))
+    const moved = Object.fromEntries(ids.filter((x) => before.has(x) && (depts[x] || '') !== (was[x] || '')).map((x) => [x, depts[x] || '']))
     setBusy(true)
     try {
-      const r = await client.post(`/tickets/${ticket._id}/assign`, { add: ids.filter((x) => !before.has(x)), remove: [...before].filter((x) => !ids.includes(x)), ownerId: owner || undefined, note })
+      const r = await client.post(`/tickets/${ticket._id}/assign`, {
+        add: ids.filter((x) => !before.has(x)).map((x) => ({ userId: x, department: deptFor(x) })),
+        remove: [...before].filter((x) => !ids.includes(x)), departments: moved, ownerId: owner || undefined, note,
+      })
       onSaved(r.ticket)
     } catch (err) { onError(err); setBusy(false) }
   }
@@ -308,6 +346,15 @@ function AssignForm({ client, ticket, meta, onClose, onSaved, onError }) {
           </select>
         </label>
         <div className="span2"><Picker meta={meta} people={ids} onPeople={setIds} exclude={[owner]} title="Team under them" /></div>
+        {ids.length > 0 && (
+          <div className="span2 tk-dept-grid">
+            <span className="mono muted">Department of each person on this ticket. They see only their department's tasks; the person in charge sees all.</span>
+            {ids.map((x) => (
+              <label key={x} className="tk-dept-row"><span><Avatar name={person(x)?.name || '?'} size={20} />{person(x)?.name || 'Someone'}</span>
+                <DeptInput meta={meta} id={x} value={deptFor(x)} onChange={(v) => setDepts((d) => ({ ...d, [x]: v }))} label={`Department of ${person(x)?.name || ''}`} /></label>
+            ))}
+          </div>
+        )}
         <label className="span2"><span className="mono">Note for them (optional)</span><input value={note} onChange={(e) => setNote(e.target.value)} placeholder="e.g. Check the gearbox first, the robot ships Monday" /></label>
         <footer className="span2 modal-actions"><span className="grow" /><button className="btn sm" onClick={onClose}>Cancel</button><button className="btn primary sm" onClick={save} disabled={busy || (!owner && !ids.length)}>Save</button></footer>
       </div>
@@ -316,7 +363,7 @@ function AssignForm({ client, ticket, meta, onClose, onSaved, onError }) {
 }
 
 // ── the task list ──────────────────────────────────────────────
-function TaskRow({ client, ticket, task, meta, onChanged, onError, runner }) {
+function TaskRow({ client, ticket, task, meta, onChanged, onError, runner, onPinged }) {
   const [open, setOpen] = useState(false)
   const [ask, setAsk] = useState(null) // a status that takes a short note first
   const [note, setNote] = useState('')
@@ -326,6 +373,9 @@ function TaskRow({ client, ticket, task, meta, onChanged, onError, runner }) {
   }
   const setStatus = (status) => (['waiting_approval', 'on_hold', 'not_done'].includes(status) ? setAsk(status) : send(status))
   const reassign = async (assigneeId) => { try { await client.patch(`/tickets/${ticket._id}/tasks/${task._id}`, { assigneeId }); onChanged() } catch (err) { onError(err) } }
+  const [dept, setDept] = useState(task.department || '')
+  const moveDept = async () => { try { await client.patch(`/tickets/${ticket._id}/tasks/${task._id}`, { department: dept }); onChanged() } catch (err) { onError(err) } }
+  const ping = async () => { try { const r = await client.post(`/tickets/${ticket._id}/ping`, { taskIds: [task._id] }); onPinged?.(r) } catch (err) { onError(err) } }
   const remove = async () => { try { await client.del(`/tickets/${ticket._id}/tasks/${task._id}`); onChanged() } catch (err) { onError(err) } }
   const overdue = task.dueDate && !['done', 'not_done'].includes(task.status) && task.dueDate < todayStr()
   return (
@@ -337,7 +387,7 @@ function TaskRow({ client, ticket, task, meta, onChanged, onError, runner }) {
       <div className="tk-task-main">
         <button type="button" className="tk-task-text" onClick={() => setOpen(!open)} aria-expanded={open}>{task.text}</button>
         <small className="muted">
-          {task.assigneeName ? <span className="tk-who"><Avatar name={task.assigneeName} size={16} />{task.assigneeName}</span> : 'Anyone on the team'}
+          {task.assigneeName ? <span className="tk-who"><Avatar name={task.assigneeName} size={16} />{task.assigneeName}</span> : task.department ? `Anyone in ${task.department}` : 'Anyone on the team'}
           {task.dueDate && <span className={overdue ? 'bad-text' : ''}> · due {fmtDay(task.dueDate, { day: 'numeric', month: 'short' })}</span>}
           {task.history?.length > 1 && <span> · {TASK_ST[task.status].toLowerCase()} by {task.history.at(-1).by.split(' ')[0]}, {timeAgo(task.history.at(-1).at)}</span>}
         </small>
@@ -354,6 +404,8 @@ function TaskRow({ client, ticket, task, meta, onChanged, onError, runner }) {
             {runner && (
               <div className="tk-task-tools">
                 <label><span className="mono muted">Given to</span><PersonSelect meta={meta} value={task.assigneeId} onChange={reassign} empty="Anyone on the team" label="Given to" /></label>
+                <label><span className="mono muted">Department</span><span className="tk-inline"><DeptInput meta={meta} id={task._id} value={dept} onChange={setDept} />{dept !== (task.department || '') && <button type="button" className="btn sm" onClick={moveDept}>Move</button>}</span></label>
+                {task.assigneeId && !['done', 'not_done'].includes(task.status) && <button type="button" className="btn sm ghost" onClick={ping}><TIcon.bell />Ask {task.assigneeName?.split(' ')[0]} for an update</button>}
                 <button type="button" className="link-btn danger" onClick={remove}><Icon.trash />Remove task</button>
               </div>
             )}
@@ -364,8 +416,35 @@ function TaskRow({ client, ticket, task, meta, onChanged, onError, runner }) {
         <select className={`chip-select tk-st-sel tone-${TASK_TONE[task.status]}`} value={task.status} onChange={(e) => setStatus(e.target.value)} aria-label="Task status">
           {Object.entries(TASK_ST).map(([k, l]) => <option key={k} value={k} disabled={waiting && !runner && (k === 'done' || k === 'not_done')}>{l}</option>)}
         </select>
-      ) : <span className={`pill tone-${TASK_TONE[task.status]}`}><i />{TASK_ST[task.status]}{waiting ? ' · needs approval' : ''}</span>}
+      ) : <span className={`pill tone-${TASK_TONE[task.status]}`}><i />{TASK_ST[task.status]}</span>}
     </li>
+  )
+}
+
+function PingBar({ client, ticket, meta, onError, notify, departments }) {
+  const [open, setOpen] = useState(false)
+  const [dept, setDept] = useState('')
+  const [text, setText] = useState('')
+  const [busy, setBusy] = useState(false)
+  const send = async (e) => {
+    e.preventDefault()
+    setBusy(true)
+    try {
+      const r = await client.post(`/tickets/${ticket._id}/ping`, { department: dept || undefined, text })
+      notify(`Asked ${r.names.join(', ')} for a status update`); setOpen(false); setText('')
+    } catch (err) { onError(err) } finally { setBusy(false) }
+  }
+  if (!open) return <button type="button" className="btn sm ghost" onClick={() => setOpen(true)}><TIcon.bell />Ask for status</button>
+  return (
+    <form className="tk-ping" onSubmit={send}>
+      <select value={dept} onChange={(e) => setDept(e.target.value)} aria-label="Who">
+        <option value="">Everyone with an open task</option>
+        {departments.map((d) => <option key={d} value={d}>All of {d}</option>)}
+      </select>
+      <input value={text} onChange={(e) => setText(e.target.value)} placeholder="Message (optional), e.g. Customer visit tomorrow 10:00" aria-label="Message" />
+      <button className="btn primary sm" disabled={busy}>Send</button>
+      <button type="button" className="btn sm ghost" onClick={() => setOpen(false)}>Cancel</button>
+    </form>
   )
 }
 
@@ -373,7 +452,12 @@ function TaskList({ client, ticket, tasks, meta, onChanged, onError, notify }) {
   const [text, setText] = useState('')
   const [who, setWho] = useState('')
   const [due, setDue] = useState('')
+  const [dept, setDept] = useState(null) // null: from the person it is given to
   const [busy, setBusy] = useState(false)
+  const memberDept = (id) => (ticket.assignees || []).find((a) => a.userId === id)?.department || ''
+  const departments = [...new Set([...(ticket.assignees || []).map((a) => a.department), ...tasks.map((k) => k.department)].filter(Boolean))].sort()
+  const groups = [...new Set(tasks.map((k) => k.department || ''))].sort((a, b) => (a === '' ? 1 : b === '' ? -1 : a.localeCompare(b)))
+  const grouped = groups.length > 1 || (groups[0] || '') !== ''
   const runner = ticket.can.tasks
   const done = tasks.filter((t) => t.status === 'done').length
   const waiting = tasks.filter((t) => t.status === 'waiting_approval').length
@@ -382,22 +466,38 @@ function TaskList({ client, ticket, tasks, meta, onChanged, onError, notify }) {
     const lines = text.split('\n').map((x) => x.trim()).filter(Boolean)
     if (!lines.length) return
     setBusy(true)
-    try { await client.post(`/tickets/${ticket._id}/tasks`, { texts: lines, assigneeId: who || undefined, dueDate: due || undefined }); setText(''); notify(lines.length > 1 ? `${lines.length} tasks added` : 'Task added'); onChanged() } catch (err) { onError(err) } finally { setBusy(false) }
+    const department = dept !== null ? dept : memberDept(who)
+    try { await client.post(`/tickets/${ticket._id}/tasks`, { texts: lines, assigneeId: who || undefined, dueDate: due || undefined, department }); setText(''); notify(lines.length > 1 ? `${lines.length} tasks added` : 'Task added'); onChanged() } catch (err) { onError(err) } finally { setBusy(false) }
   }
-  if (!tasks.length && !runner) return null
+  const pinged = (r) => notify(`Asked ${r.names.join(', ')} for a status update`)
+  const rowOf = (t) => <TaskRow key={t._id} client={client} ticket={ticket} task={t} meta={meta} runner={runner} onChanged={onChanged} onError={onError} onPinged={pinged} />
+  if (!tasks.length && !runner && !ticket.hiddenTasks) return null
   return (
     <section className="tk-tasks">
       <header>
         <h3><TIcon.tasks />Tasks</h3>
         {tasks.length > 0 && <span className="muted small">{done} of {tasks.length} done{waiting ? ` · ${waiting} waiting approval` : ''}</span>}
         {tasks.length > 0 && <span className="tk-bar" aria-hidden="true"><i style={{ width: `${(done / tasks.length) * 100}%` }} /></span>}
+        {ticket.can.ping && (ticket.assignees || []).length > 0 && <PingBar client={client} ticket={ticket} meta={meta} onError={onError} notify={notify} departments={departments} />}
       </header>
-      {tasks.length > 0 && <ul className="tk-task-list">{tasks.map((t) => <TaskRow key={t._id} client={client} ticket={ticket} task={t} meta={meta} runner={runner} onChanged={onChanged} onError={onError} />)}</ul>}
+      {ticket.hiddenTasks > 0 && <p className="muted small tk-hidden-note"><Icon.shield /> {plural(ticket.hiddenTasks, 'task')} of other departments {ticket.hiddenTasks === 1 ? 'is' : 'are'} not shown to you{ticket.myDepartments?.length ? ` (you are in ${ticket.myDepartments.join(', ')} on this ticket)` : ''}.</p>}
+      {tasks.length > 0 && !grouped && <ul className="tk-task-list">{tasks.map(rowOf)}</ul>}
+      {tasks.length > 0 && grouped && groups.map((g) => {
+        const list = tasks.filter((k) => (k.department || '') === g)
+        const gd = list.filter((k) => k.status === 'done').length
+        return (
+          <div key={g || 'general'} className="tk-dept-group">
+            <h4><span className={`tk-dept-chip${g ? '' : ' general'}`}>{g || 'General'}</span><span className="muted small">{gd}/{list.length} done</span></h4>
+            <ul className="tk-task-list">{list.map(rowOf)}</ul>
+          </div>
+        )
+      })}
       {runner && (
         <form className="tk-add" onSubmit={add}>
           <textarea rows={1} value={text} onChange={(e) => setText(e.target.value)} placeholder={tasks.length ? 'Add a task (one per line for several)' : 'Build the task list: one task per line'} aria-label="New task"
             onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey && !text.includes('\n')) { e.preventDefault(); add(e) } }} />
-          <PersonSelect meta={{ people: (meta?.people || []).filter((p) => p._id === ticket.ownerId || (ticket.assignees || []).some((a) => a.userId === p._id)) }} value={who} onChange={setWho} empty="Anyone on the team" label="Give it to" />
+          <PersonSelect meta={{ people: (meta?.people || []).filter((p) => p._id === ticket.ownerId || (ticket.assignees || []).some((a) => a.userId === p._id)) }} value={who} onChange={(v) => { setWho(v); setDept(null) }} empty="Anyone on the team" label="Give it to" />
+          <DeptInput meta={meta} id="new-task" value={dept !== null ? dept : memberDept(who)} onChange={setDept} label="Department of the task" />
           <input type="date" value={due} onChange={(e) => setDue(e.target.value)} aria-label="Due date" />
           <button className="btn primary sm" disabled={busy || !text.trim()}><Icon.plus />Add</button>
         </form>
@@ -409,6 +509,8 @@ function TaskList({ client, ticket, tasks, meta, onChanged, onError, notify }) {
 // ── the composer: an update, photos, tags ──────────────────────
 function Composer({ client, ticket, meta, onPosted, onError }) {
   const [text, setText] = useState('')
+  const [only, setOnly] = useState('')
+  const canDepts = ticket.can?.seeAll ? [...new Set((ticket.assignees || []).map((a) => a.department).filter(Boolean))] : (ticket.myDepartments || [])
   const [photos, setPhotos] = useState([])
   const [tagPeople, setTagPeople] = useState([])
   const [tagTeams, setTagTeams] = useState([])
@@ -430,7 +532,7 @@ function Composer({ client, ticket, meta, onPosted, onError }) {
       const ids = []
       for (let i = 0; i < photos.length; i++) { setBusy(`Sending photo ${i + 1} of ${photos.length}…`); ids.push((await uploadPhoto(client, ticket._id, photos[i])).id) }
       setBusy('Posting…')
-      const r = await client.post(`/tickets/${ticket._id}/log`, { text, photoIds: ids, tagUserIds: tagPeople, tagTeams })
+      const r = await client.post(`/tickets/${ticket._id}/log`, { text, photoIds: ids, tagUserIds: tagPeople, tagTeams, department: only || undefined })
       setText(''); setPhotos([]); setTagPeople([]); setTagTeams([]); setTagOpen(false)
       onPosted(r)
     } catch (err) { onError(err) } finally { setBusy('') }
@@ -455,6 +557,12 @@ function Composer({ client, ticket, meta, onPosted, onError }) {
         <button type="button" className="btn sm ghost" onClick={() => fileRef.current?.click()}><TIcon.camera />Photo</button>
         <input ref={fileRef} type="file" accept="image/*" multiple hidden onChange={(e) => { addPhotos([...e.target.files]); e.target.value = '' }} />
         <button type="button" className={`btn sm ghost${tagOpen ? ' on' : ''}`} onClick={() => setTagOpen(!tagOpen)} aria-expanded={tagOpen}><TIcon.at />Tag someone</button>
+        {canDepts.length > 0 && (
+          <select className="chip-select tk-only" value={only} onChange={(e) => setOnly(e.target.value)} aria-label="Who sees this update">
+            <option value="">Everyone on the ticket</option>
+            {canDepts.map((d) => <option key={d} value={d}>{d} only</option>)}
+          </select>
+        )}
         <span className="grow" />
         {busy && <span className="muted small">{busy}</span>}
         <button className="btn primary sm" disabled={!!busy || (!text.trim() && !photos.length)}>Post</button>
@@ -470,7 +578,7 @@ function Entry({ client, l, onPhoto }) {
     return (
       <li className={`ev-sys k-${l.kind}`}>
         <i className="hist-dot" />
-        <div><span><b>{l.by}</b> <span className="pre">{l.text}</span></span><small className="muted" title={fmtDateTime(l.at)}>{timeAgo(l.at)}</small></div>
+        <div><span>{l.kind === 'ping' && <TIcon.bell />}<b>{l.by}</b> <span className="pre">{l.text}</span>{l.department && l.kind === 'ping' && <span className="tk-dept-chip sm">{l.department} only</span>}</span><small className="muted" title={fmtDateTime(l.at)}>{timeAgo(l.at)}</small></div>
       </li>
     )
   }
@@ -478,7 +586,7 @@ function Entry({ client, l, onPhoto }) {
     <li className="ev-entry">
       <Avatar name={l.by} size={30} />
       <div className="ev-entry-body">
-        <header><b>{l.by}</b>{l.kind === 'created' && <span className="muted"> raised this</span>}<time className="muted" title={fmtDateTime(l.at)}>{timeAgo(l.at)}</time></header>
+        <header><b>{l.by}</b>{l.kind === 'created' && <span className="muted"> raised this</span>}{l.department && <span className="tk-dept-chip sm" title="Only this department, the person in charge, whoever raised it and the managers see this">{l.department} only</span>}<time className="muted" title={fmtDateTime(l.at)}>{timeAgo(l.at)}</time></header>
         {l.text && <p className="pre">{l.text}</p>}
         {l.photos?.length > 0 && <div className="ev-photos">{l.photos.map((p) => <Thumb key={p.id} client={client} photo={p} onOpen={onPhoto} />)}</div>}
         {(l.tags?.users?.length > 0 || l.tags?.teams?.length > 0) && (
@@ -552,7 +660,11 @@ export function TicketDetail({ client, id, meta, user, can, go, onBack, backLabe
             <select className={`chip-select ev-status-sel tone-${T_TONE[t.status]}`} value={t.status} onChange={(e) => setStatus(e.target.value)} aria-label="Status">
               {Object.entries(T_STATUS).filter(([k]) => k !== 'waiting').map(([k, l]) => <option key={k} value={k} disabled={k === 'closed' && !t.can.close}>{l}</option>)}
             </select>
-          ) : <TStatus s={t.status} />}
+          ) : <>
+            <TStatus s={t.status} />
+            {t.can.askApproval && t.status !== 'waiting_approval' && <button className="btn sm" onClick={() => setStatus('waiting_approval')} title="Tell the person in charge your part is done">Ask for approval</button>}
+          </>}
+          {t.inCharge && OPEN_T.includes(t.status) && <span className="tk-powers" title="Until the ticket is closed you can build the team, change tasks, set the status and ping people"><TIcon.crown />You are in charge</span>}
         </div>
       </header>
 
@@ -567,8 +679,8 @@ export function TicketDetail({ client, id, meta, user, can, go, onBack, backLabe
       <div className="ev-facts">
         <div><span className="mono muted">In charge</span>{t.ownerName ? <span className="who-chip"><Avatar name={t.ownerName} size={22} />{t.ownerName}</span> : <span className="dim small">Nobody yet</span>}</div>
         <div><span className="mono muted">Team</span>{!t.assignees.length ? <span className="dim small">Nobody yet</span> : t.assignees.length <= 2
-          ? <span className="ev-names">{t.assignees.map((a) => <span key={a.userId} className="who-chip"><Avatar name={a.name} size={22} />{a.name}</span>)}</span>
-          : <span className="ev-names"><Faces list={t.assignees} /><span className="small muted">{t.assignees.map((a) => a.name.split(' ')[0]).join(', ')}</span></span>}</div>
+          ? <span className="ev-names">{t.assignees.map((a) => <span key={a.userId} className="who-chip"><Avatar name={a.name} size={22} />{a.name}{a.department && <small className="muted"> · {a.department}</small>}</span>)}</span>
+          : <span className="ev-names"><Faces list={t.assignees} /><span className="small muted">{Object.entries(t.assignees.reduce((m, a) => { const k = a.department || 'General'; (m[k] = m[k] || []).push(a.name.split(' ')[0]); return m }, {})).map(([d, n]) => `${d}: ${n.join(', ')}`).join(' · ')}</span></span>}</div>
         {t.dueDate && <div><span className="mono muted">Due</span><span className={overdue ? 'bad-text' : ''}>{fmtDay(t.dueDate)}</span></div>}
         {t.taskCount > 0 && <div><span className="mono muted">Tasks</span><span>{t.taskDone}/{t.taskCount} done</span></div>}
         <div className="ev-fact-actions">
@@ -690,4 +802,4 @@ export function ProjectTickets({ client, project, user, can, go, params, onError
 }
 export const ProjectEvents = ProjectTickets
 
-export const reasonLabel = { tagged: 'Tagged you', assigned: 'Assigned', update: 'Update', status: 'Status', triage: 'Needs someone', task: 'Task', approval: 'Approve' }
+export const reasonLabel = { tagged: 'Tagged you', assigned: 'Assigned', update: 'Update', status: 'Status', triage: 'Needs someone', task: 'Task', approval: 'Approve', ping: 'Status asked', reimbursement: 'Reimbursement' }
