@@ -136,6 +136,10 @@ The Assets page opens on the **Store**: every inventory item, from every group, 
 Tick the items you need and press **Assign to project**. Pick the project (and optionally a component, or a new one), set how many of each, and assign.
 A project's Assets tab has the same **Assign from store** button. **Find a tag** opens any tag, typed or scanned.
 
+## Fix (1.19.1, app 1.7.1)
+
+- Print form (PDF) and the bill downloads on claims failed with "Cannot convert undefined or null to object". Downloads now work when no filters are passed.
+
 ## Security (1.19, needs hub API 1.18; app 1.7.0)
 
 - Built pages and the Android app carry a Content-Security-Policy: only the app's own scripts run (the theme

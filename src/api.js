@@ -58,7 +58,7 @@ export class ApiError extends Error {
 
 const qs = (o = {}) => {
   const p = new URLSearchParams()
-  Object.entries(o).forEach(([k, v]) => { if (v !== undefined && v !== null && v !== '' && v !== false) p.set(k, v) })
+  Object.entries(o || {}).forEach(([k, v]) => { if (v !== undefined && v !== null && v !== '' && v !== false) p.set(k, v) })
   const s = p.toString()
   return s ? `?${s}` : ''
 }
