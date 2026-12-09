@@ -1,7 +1,7 @@
 // Talks to the release hub. After sign-in the session (server address, token, the person and
 // what their role allows) is kept for this browser tab, or on this computer with "Remember me".
 
-import { MOBILE, saveFile } from './native'
+import { MOBILE, saveFile, printPdf } from './native'
 
 const STORE = 'nx-hub-session'
 
@@ -254,6 +254,12 @@ export function createClient({ hub, token, userId, saved = null }) {
       const res = await fetch(base + path + qs(query), { headers: { Authorization: `Bearer ${token}` } })
       if (!res.ok) throw new ApiError('Download failed', res.status)
       await saveFile(filename, await res.blob())
+    },
+    /** A hub PDF to print: the phone's print screen in the app, a download in a browser. */
+    async printPdf(path, filename) {
+      const res = await fetch(base + path, { headers: { Authorization: `Bearer ${token}` } })
+      if (!res.ok) throw new ApiError('Download failed', res.status)
+      return printPdf(filename, await res.blob())
     },
   }
   // Website enquiries (used by Overview, Inbox and Detail).

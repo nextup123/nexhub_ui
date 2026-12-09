@@ -312,7 +312,7 @@ function ClaimView({ client, claim: c, meta, user, onChanged, onError, notify, r
   const approve = () => act(() => client.post(`/reimbursements/${c._id}/decision`, { decision: 'approve', approvedAmount: Number(dec.amount), paymentMode: dec.mode, reason: dec.reason }), `${c.ref} approved`)
   const reject = () => act(() => client.post(`/reimbursements/${c._id}/decision`, { decision: 'reject', reason: dec.reason }), `${c.ref} rejected. ${c.userName.split(' ')[0]} has been told why.`)
   const record = (e) => { e.preventDefault(); act(() => client.post(`/reimbursements/${c._id}/payments`, { ...pay, amount: Number(pay.amount) }), 'Payment recorded') }
-  const print = () => client.download(`/reimbursements/${c._id}/form.pdf`, null, `${c.ref}-reimbursement-form.pdf`).then(() => notify('Form saved: print it, sign it and hand it to HR with the bills'), onError)
+  const print = () => client.printPdf(`/reimbursements/${c._id}/form.pdf`, `${c.ref}-reimbursement-form.pdf`).then((how) => notify(how === 'printed' ? 'Choose a printer or Save as PDF. A copy is in Downloads.' : 'Form saved: print it, sign it and hand it to HR with the bills'), onError)
   const t = c.totals || {}
   const mine = c.userId === user._id
   return (

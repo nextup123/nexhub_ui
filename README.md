@@ -136,6 +136,10 @@ The Assets page opens on the **Store**: every inventory item, from every group, 
 Tick the items you need and press **Assign to project**. Pick the project (and optionally a component, or a new one), set how many of each, and assign.
 A project's Assets tab has the same **Assign from store** button. **Find a tag** opens any tag, typed or scanned.
 
+## Print on the phone (1.19.2, app 1.7.2)
+
+- In the app, **Print form (PDF)** on a claim opens Android's own print screen (any printer, or Save as PDF) instead of handing the file to whichever PDF viewer the phone has. Some viewers showed blank pages with a spinner. A copy still goes to Downloads. In a browser it downloads as before.
+
 ## Fix (1.19.1, app 1.7.1)
 
 - Print form (PDF) and the bill downloads on claims failed with "Cannot convert undefined or null to object". Downloads now work when no filters are passed.

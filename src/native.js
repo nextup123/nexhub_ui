@@ -31,6 +31,19 @@ export async function saveFile(name, blob) {
 }
 
 /**
+ * Print a PDF. In the app: Android's own print screen (printers + "Save as PDF"), and a copy in
+ * Downloads. Older apps without printPdf, and browsers, save it like any download.
+ */
+export async function printPdf(name, blob) {
+  if (bridge && typeof bridge.printPdf === 'function') {
+    bridge.printPdf(name, await blobToBase64(blob))
+    return 'printed'
+  }
+  await saveFile(name, blob)
+  return 'saved'
+}
+
+/**
  * In the app: phone notifications behind the browser's Notification API, and "hidden" while the app is
  * in the background, so App.jsx and Settings work unchanged. Called once, before the first render.
  */

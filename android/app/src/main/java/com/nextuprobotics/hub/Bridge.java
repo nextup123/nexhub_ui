@@ -15,7 +15,15 @@ import android.content.pm.PackageManager;
 import android.graphics.Color;
 import android.net.Uri;
 import android.os.Build;
+import android.os.Bundle;
+import android.os.CancellationSignal;
 import android.os.Environment;
+import android.os.ParcelFileDescriptor;
+import android.print.PageRange;
+import android.print.PrintAttributes;
+import android.print.PrintDocumentAdapter;
+import android.print.PrintDocumentInfo;
+import android.print.PrintManager;
 import android.provider.MediaStore;
 import android.util.Base64;
 import android.view.View;
@@ -43,23 +51,68 @@ public class Bridge {
 
     // ---- Files (CSV exports, import templates) ----
 
+    /**
+     * Print a PDF the hub made (the reimbursement form): Android's own print screen shows the pages and
+     * offers every printer plus "Save as PDF". A copy also goes to Downloads. This does not depend on
+     * which PDF viewer the phone has (some showed blank pages with a spinner).
+     */
+    @JavascriptInterface
+    public void printPdf(String name, String base64) {
+        final String clean = cleanName(name);
+        final byte[] bytes;
+        try { bytes = Base64.decode(base64, Base64.DEFAULT); } catch (Exception e) { toast("Could not print " + clean); return; }
+        try { if (Build.VERSION.SDK_INT >= 29) writeDownload(clean, "application/pdf", bytes); } catch (Exception ignored) { /* printing still works */ }
+        a.runOnUiThread(new Runnable() { @Override public void run() {
+            try {
+                PrintManager pm = (PrintManager) a.getSystemService(Context.PRINT_SERVICE);
+                String job = clean.replaceAll("(?i)\\.pdf$", "");
+                pm.print(job, new PrintDocumentAdapter() {
+                    @Override
+                    public void onLayout(PrintAttributes oldAttr, PrintAttributes newAttr, CancellationSignal cancel, LayoutResultCallback cb, Bundle extras) {
+                        if (cancel.isCanceled()) { cb.onLayoutCancelled(); return; }
+                        cb.onLayoutFinished(new PrintDocumentInfo.Builder(clean)
+                            .setContentType(PrintDocumentInfo.CONTENT_TYPE_DOCUMENT)
+                            .setPageCount(PrintDocumentInfo.PAGE_COUNT_UNKNOWN).build(), !newAttr.equals(oldAttr));
+                    }
+                    @Override
+                    public void onWrite(PageRange[] pages, ParcelFileDescriptor dest, CancellationSignal cancel, WriteResultCallback cb) {
+                        try (OutputStream out = new FileOutputStream(dest.getFileDescriptor())) {
+                            out.write(bytes);
+                            cb.onWriteFinished(new PageRange[] { PageRange.ALL_PAGES });
+                        } catch (Exception e) {
+                            cb.onWriteFailed(e.getMessage());
+                        }
+                    }
+                }, new PrintAttributes.Builder().setMediaSize(PrintAttributes.MediaSize.ISO_A4).build());
+            } catch (Exception e) {
+                toast("Could not open printing. The form is in Downloads: " + clean);
+            }
+        } });
+    }
+
+    /** Android 10+: write into Downloads and return its address. */
+    private Uri writeDownload(String clean, String mime, byte[] bytes) throws Exception {
+        ContentValues v = new ContentValues();
+        v.put(MediaStore.MediaColumns.DISPLAY_NAME, clean);
+        v.put(MediaStore.MediaColumns.MIME_TYPE, mime);
+        v.put(MediaStore.MediaColumns.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS);
+        ContentResolver cr = a.getContentResolver();
+        Uri uri = cr.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, v);
+        if (uri == null) throw new IllegalStateException("no uri");
+        try (OutputStream out = cr.openOutputStream(uri)) {
+            if (out == null) throw new IllegalStateException("no stream");
+            out.write(bytes);
+        }
+        return uri;
+    }
+
     @JavascriptInterface
     public void saveFile(String name, String mime, String base64) {
         final String clean = cleanName(name);
         try {
             byte[] bytes = Base64.decode(base64, Base64.DEFAULT);
             if (Build.VERSION.SDK_INT >= 29) {
-                ContentValues v = new ContentValues();
-                v.put(MediaStore.MediaColumns.DISPLAY_NAME, clean);
-                v.put(MediaStore.MediaColumns.MIME_TYPE, mime);
-                v.put(MediaStore.MediaColumns.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS);
-                ContentResolver cr = a.getContentResolver();
-                Uri uri = cr.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, v);
-                if (uri == null) throw new IllegalStateException("no uri");
-                try (OutputStream out = cr.openOutputStream(uri)) {
-                    if (out == null) throw new IllegalStateException("no stream");
-                    out.write(bytes);
-                }
+                Uri uri = writeDownload(clean, mime, bytes);
                 toast("Saved to Downloads: " + clean);
                 // Labels and the bill of materials open straight away (print from the PDF viewer).
                 String n = clean.toLowerCase();

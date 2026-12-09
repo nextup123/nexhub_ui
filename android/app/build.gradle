@@ -17,8 +17,8 @@ android {
         minSdk 24
         targetSdk 34
         // Raise both for every new APK you hand out (versionCode must go up: 2, 3, 4…).
-        versionCode 9
-        versionName '1.7.1'
+        versionCode 10
+        versionName '1.7.2'
     }
 
     signingConfigs {
