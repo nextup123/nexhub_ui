@@ -3,6 +3,7 @@ import { ProjectTickets, TIcon, TicketForm, useTicketMeta } from '../tickets'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Avatar, Icon, Modal, fmtDay, fmtDateTime, plural, timeAgo, todayStr } from '../ui'
 import { CodeChips, CodeSuggest, EQUIP, EQUIP_SHORT, EQUIP_ST, Marked, PastRobotForm, SeenBefore, SoftwareForm, codesIn, holds, normWord, splitCodes, wordPattern } from '../records'
+import { SendUpdateButton } from '../clientUpdates'
 
 export const STATUS = { planning: 'Planning', in_progress: 'In progress', commissioning: 'Commissioning', live: 'Live', on_hold: 'On hold', closed: 'Closed' }
 const STATUS_TONE = { planning: 'muted', in_progress: 'new', commissioning: 'progress', live: 'good', on_hold: 'bad', closed: 'muted' }
@@ -400,6 +401,7 @@ function ProjectPage({ id, client, user, can, params, setParams, go, people, onE
         </div>
         <div className="proj-h-side">
           <ProjectStatus s={p.status} />
+          <SendUpdateButton client={client} kind="project" id={p._id} notify={notify} onError={onError} />
           {manage && <button className="btn sm" onClick={() => setForm({ type: 'project' })}><Icon.edit />Edit</button>}
         </div>
       </header>

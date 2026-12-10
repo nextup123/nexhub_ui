@@ -140,3 +140,28 @@
   .co-add { grid-template-columns: 1fr; }
   .co-add button { grid-column: auto; }
 }
+
+/* Check-in proof (hub 1.19): office Wi-Fi or the phone's location */
+.att-method { display: flex; align-items: center; gap: 6px; margin: 2px 0 0; font-size: 13px; color: var(--ink-2); }
+.att-method.flag { color: var(--bad, #b42318); }
+.att-method svg { flex: none; }
+.board-today li small.att-how { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--ink-3, var(--ink-2)); }
+.board-today li small.att-how.flag { color: var(--bad, #b42318); }
+.att-how svg { width: 12px; height: 12px; vertical-align: -2px; margin-right: 3px; }
+.att-problem { display: grid; gap: 8px; padding: 10px 12px; border-radius: 10px; background: color-mix(in srgb, var(--bad, #b42318) 9%, transparent); color: var(--ink); font-size: 13px; }
+.att-problem .btn { justify-self: start; }
+.att-here { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; padding: 10px 12px; border-radius: 10px; background: var(--bg); font-size: 13px; }
+.att-here.ok { background: color-mix(in srgb, var(--good, #067647) 10%, transparent); }
+.att-debug { display: grid; gap: 2px; padding: 8px 10px; border-radius: 8px; background: var(--bg); word-break: break-all; }
+.att-debug p { margin: 6px 0 0; font-family: inherit; }
+.pol-sec h4 svg { vertical-align: -3px; }
+table.att td.flag { box-shadow: inset 0 -3px 0 var(--bad, #b42318); }
+.sw.flag { box-shadow: inset 0 -3px 0 var(--bad, #b42318); }
+.att-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
+.att-list li { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; font-size: 14px; padding: 6px 8px; border-radius: 8px; background: var(--bg); }
+.att-list li > b { min-width: 140px; }
+.att-list li > input:not([type]) { flex: 1 1 160px; width: auto; }
+.att-list li .pol-num input { width: 82px; }
+.att-list li > .icon-btn { margin-left: auto; }
+.att-ip { font-family: var(--mono); font-size: 13px; letter-spacing: 0; }
+.att-debug { font-family: var(--mono); }

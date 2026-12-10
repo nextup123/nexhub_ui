@@ -210,3 +210,16 @@ A project's Assets tab has the same **Assign from store** button. **Find a tag**
 - **People › edit › Delete** deletes a person for good after you type their full name (founders, HR, super user).
   **Deleted people** at the bottom of People lists them. Switching an account off is still the undoable option.
 - New role **Intern** in the role list.
+
+
+## Office Wi-Fi and location check-in (1.20, needs hub API 1.19, app 1.8.0)
+
+- The Today card checks whether this device is on the office Wi-Fi. On it, Office check-in works as before.
+  Off it, the card switches to Customer site and the phone shares its location with the check-in.
+- HR: Attendance → **Office Wi-Fi and places**. Stand in the office on its Wi-Fi (mobile data off), press
+  "Add this as office Wi-Fi", Save. Add the office and customer sites as places ("Add where I am now", or paste
+  "18.5204, 73.8567" from Google Maps).
+- The board and month grid show how each day was checked in (Office Wi-Fi / GPS · at Kumar Pharma), with a map link
+  and a red "Check" when a location was far from every place or not accurate.
+- Location needs a secure page: it works in the Android app, on https, and on http://localhost, but not when the
+  dashboard is opened as http://192.168.x.x from another computer (office check-in by Wi-Fi still works there).

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { Avatar, Icon, Modal, fmtDateTime, timeAgo } from '../ui'
 import { Picker } from '../tickets'
+import { SendUpdateButton } from '../clientUpdates'
 
 const SEV = { critical: ['Critical', 'bad'], high: ['Serious', 'progress'], medium: ['Annoying', 'new'], low: ['Small', 'muted'] }
 const ST = { new: 'New', triaged: 'Triaged', need_info: 'Need info', in_progress: 'In progress', fixed: 'Fixed', released: 'Released', closed: 'Closed', wont_fix: "Won't fix", duplicate: 'Duplicate' }
@@ -65,7 +66,7 @@ function BugDetail({ number, client, can, people, onError, notify, onChanged, on
       <header className="detail-h">
         <button className="icon-btn back" onClick={onClose} aria-label="Back to the list"><Icon.back /></button>
         <span className="mono muted">{bug.number} · {bug.appId === 'main_app' ? 'Main application' : 'EtherCAT config tool'} {bug.appVersion ? `v${bug.appVersion}` : ''}</span>
-        <div className="detail-tools"><button className="icon-btn close" onClick={onClose} aria-label="Close"><Icon.close /></button></div>
+        <div className="detail-tools"><SendUpdateButton client={client} kind="bug" id={bug.number} notify={notify} onError={onError} /><button className="icon-btn close" onClick={onClose} aria-label="Close"><Icon.close /></button></div>
       </header>
       <h2 className="bug-title">{bug.title}</h2>
       <div className="row-meta"><Sev s={bug.severity} /><St s={bug.status} /><span className="tag">{CAT[bug.category]}</span><span className="tag ghost">{bug.frequency === 'always' ? 'Every time' : bug.frequency === 'sometimes' ? 'Sometimes' : 'Once'}</span></div>

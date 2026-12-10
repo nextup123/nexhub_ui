@@ -127,3 +127,31 @@ export const push = {
   wakeScreen: (on) => { try { if (on === undefined) return bridge.getWakeScreen(); bridge.setWakeScreen(!!on); return !!on } catch { return false } },
   forget: () => { try { bridge.pushForget() } catch { /* older app */ } },
 }
+
+/**
+ * Client updates (app 1.9.0+): hand the message and its photos to WhatsApp or the mail app on the phone.
+ * photos: [{ name, data (base64 JPEG) }]. In a browser: false (the page then uses wa.me / mailto links,
+ * or the browser's own share sheet where it can share files).
+ */
+export const share = {
+  whatsAppWithPhotos: () => !!(bridge && bridge.shareWhatsApp),
+  emailWithPhotos: () => !!(bridge && bridge.shareEmail),
+  whatsApp(phone, text, photos = []) {
+    if (!bridge || !bridge.shareWhatsApp) return false
+    try { return bridge.shareWhatsApp(String(phone || ''), String(text || ''), JSON.stringify(photos)) !== 'error' } catch { return false }
+  },
+  email(to, subject, text, photos = []) {
+    if (!bridge || !bridge.shareEmail) return false
+    try { return bridge.shareEmail(JSON.stringify(to || []), String(subject || ''), String(text || ''), JSON.stringify(photos)) !== 'error' } catch { return false }
+  },
+  /** The browser's share sheet with files (Chrome on Android, Safari on iPhone). */
+  async web(text, photos = []) {
+    if (typeof navigator === 'undefined' || !navigator.share) return false
+    try {
+      const files = photos.map((p) => new File([Uint8Array.from(atob(p.data), (c) => c.charCodeAt(0))], p.name || 'photo.jpg', { type: 'image/jpeg' }))
+      const data = files.length && navigator.canShare && navigator.canShare({ files }) ? { text, files } : { text }
+      await navigator.share(data)
+      return true
+    } catch { return false }
+  },
+}

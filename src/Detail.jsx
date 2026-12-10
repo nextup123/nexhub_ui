@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Avatar, Icon, STATUS, STATUS_ORDER, StatusPill, fmtDateTime, timeAgo } from './ui'
+import { SendUpdateButton } from './clientUpdates'
 
 export default function Detail({ id, client, onError, onUpdated, onRemoved, onClose, onOpen, toast, version }) {
   const [doc, setDoc] = useState(null)
@@ -96,6 +97,7 @@ export default function Detail({ id, client, onError, onUpdated, onRemoved, onCl
       <div className="actions">
         {mailto && <a className="btn primary" href={mailto} onClick={() => doc.status === 'new' && patch({ status: 'in_progress' })}><Icon.mail />Reply by email</a>}
         {wa && <a className="btn" href={wa} target="_blank" rel="noreferrer"><Icon.chat />WhatsApp</a>}
+        <SendUpdateButton client={client} kind="enquiry" id={doc._id} notify={(text, tone = 'good') => toast?.({ text, tone })} onError={onError} className="btn" label="Send update with photos" />
         {doc.phone && <a className="btn" href={`tel:${doc.phone.replace(/[^\d+]/g, '')}`}><Icon.phone />Call</a>}
       </div>
 

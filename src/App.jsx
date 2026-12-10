@@ -6,6 +6,7 @@ import Home from './pages/Home'
 import Production from './pages/Production'
 import Projects from './pages/Projects'
 import Tickets from './pages/Tickets'
+import ClientUpdates, { UIcon } from './clientUpdates'
 import { TIcon } from './tickets'
 import Assets from './pages/Assets'
 import { AIcon } from './assets'
@@ -36,7 +37,7 @@ function useTheme() {
 }
 
 // The page lives in the address (#/production?id=…) so a reload or a shared link opens the same thing.
-const SECTIONS = ['home', 'tickets', 'projects', 'assets', 'clients', 'production', 'bugs', 'enquiries', 'attendance', 'leave', 'reimbursements', 'calendar', 'people', 'settings', 'import']
+const SECTIONS = ['home', 'updates', 'tickets', 'projects', 'assets', 'clients', 'production', 'bugs', 'enquiries', 'attendance', 'leave', 'reimbursements', 'calendar', 'people', 'settings', 'import']
 function readHash() {
   const [raw, query = ''] = window.location.hash.replace(/^#\/?/, '').split('?')
   const path = raw === 'events' ? 'tickets' : raw // the 1.14 name of the page
@@ -321,6 +322,7 @@ export default function App() {
       can('assets.view') && { key: 'assets', label: 'Assets', icon: <AIcon.tag /> },
       can('production.view') && { key: 'production', label: 'Production', icon: <Icon.robot /> },
       can('bugs.view') && { key: 'bugs', label: 'Bug reports', icon: <Icon.bug />, count: b.bugsMine || openBugs || null, hot: !!b.bugsMine },
+      (can('updates.send') || can('projects.log')) && { key: 'updates', label: 'Client updates', icon: <UIcon.send /> },
       can('enquiries.view') && { key: 'enquiries', label: 'Website enquiries', icon: <Icon.inbox />, count: b.enquiries?.unread || null, hot: true },
     ].filter(Boolean) },
     { group: 'People', items: [
@@ -334,8 +336,8 @@ export default function App() {
   ].filter((g) => g && g.items.length)
 
   const pageProps = { client, user, can, go, params: route.params, setParams: (p) => setParams(route.view, p), onError, notify, version, refreshBadges, badges }
-  const pages = { home: Home, tickets: Tickets, projects: Projects, assets: Assets, clients: Clients, import: Import, production: Production, bugs: Bugs, enquiries: Enquiries, attendance: Attendance, leave: Leave, reimbursements: Reimbursements, calendar: Calendar, people: People, settings: Settings }
-  const allowed = { tickets: can('tickets.view'), projects: can('projects.view'), assets: can('assets.view'), clients: can('clients.view'), import: can('data.import'), production: can('production.view'), bugs: can('bugs.view'), enquiries: can('enquiries.view'), reimbursements: can('reimburse.self') }
+  const pages = { home: Home, updates: ClientUpdates, tickets: Tickets, projects: Projects, assets: Assets, clients: Clients, import: Import, production: Production, bugs: Bugs, enquiries: Enquiries, attendance: Attendance, leave: Leave, reimbursements: Reimbursements, calendar: Calendar, people: People, settings: Settings }
+  const allowed = { updates: can('updates.send') || can('projects.log'), tickets: can('tickets.view'), projects: can('projects.view'), assets: can('assets.view'), clients: can('clients.view'), import: can('data.import'), production: can('production.view'), bugs: can('bugs.view'), enquiries: can('enquiries.view'), reimbursements: can('reimburse.self') }
   const view = allowed[route.view] === false ? 'home' : route.view
   const Page = pages[view] || Home
   viewRef.current = view

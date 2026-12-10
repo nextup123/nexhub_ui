@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Icon, Modal, fmtDay, plural } from '../ui'
 import { EQUIP_SHORT, EQUIP_ST } from '../records'
 import { PHASE, ProjectCard, ProjectForm, SearchResults, openHit } from './Projects'
+import { SendUpdateButton } from '../clientUpdates'
 
 /** A client: the company, with any number of projects, each with its robots and equipment. */
 function ClientForm({ client, item, onClose, onSaved, onError }) {
@@ -74,6 +75,7 @@ function ClientPage({ id, client, can, go, params, setParams, people, onError, n
         </div>
         <div className="proj-h-side">
           {can('projects.manage') && <button className="btn sm" onClick={() => setForm('project')}><Icon.plus />New project</button>}
+          <SendUpdateButton client={client} kind="client" id={c._id} notify={notify} onError={onError} />
           {c.canEdit && <button className="btn sm" onClick={() => setForm('client')}><Icon.edit />Edit</button>}
         </div>
       </header>

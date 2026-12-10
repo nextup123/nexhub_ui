@@ -5,11 +5,14 @@ import android.content.ActivityNotFoundException;
 import android.content.ClipData;
 import android.content.ContentValues;
 import android.content.Intent;
+import android.content.pm.PackageManager;
+import android.Manifest;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
 import android.os.Environment;
 import android.provider.MediaStore;
+import android.webkit.GeolocationPermissions;
 import android.webkit.ValueCallback;
 import android.webkit.WebChromeClient;
 import android.webkit.WebResourceRequest;
@@ -41,11 +44,15 @@ public class MainActivity extends Activity {
     static final String EXTRA_PUSH = "nx_push";
     static final int PICK_FILE = 1;
     static final int ASK_NOTIFICATIONS = 2;
+    static final int ASK_LOCATION = 3;
 
     WebView web;
     Bridge bridge;
     private ValueCallback<Uri[]> filePick;
     private Uri cameraUri; // where a photo taken for an event goes (Pictures/Nextup Hub)
+    // A check-in outside the office asked for the location and Android is asking the person (since 1.8.0).
+    private String geoOrigin;
+    private GeolocationPermissions.Callback geoCallback;
 
     @Override
     protected void onCreate(Bundle saved) {
@@ -59,6 +66,7 @@ public class MainActivity extends Activity {
         s.setAllowFileAccess(false);
         s.setAllowContentAccess(false);
         s.setSupportMultipleWindows(false); // target="_blank" links come to shouldOverrideUrlLoading
+        s.setGeolocationEnabled(true); // check-in outside the office sends the phone's location (hub 1.19)
         s.setUserAgentString(s.getUserAgentString() + " NextupHubApp/" + BridgeInfo.version(this));
 
         bridge = new Bridge(this);
@@ -80,6 +88,33 @@ public class MainActivity extends Activity {
             }
         });
         web.setWebChromeClient(new WebChromeClient() {
+            /**
+             * The page asked for the location (navigator.geolocation). Only the app's own screens may;
+             * Android asks the person the first time, and the answer is checked again every time, so
+             * taking the permission away in Settings works at once.
+             */
+            @Override
+            public void onGeolocationPermissionsShowPrompt(String origin, GeolocationPermissions.Callback callback) {
+                if (origin == null || !HOST.equals(Uri.parse(origin).getHost())) {
+                    callback.invoke(origin, false, false);
+                    return;
+                }
+                if (hasLocationPermission()) {
+                    callback.invoke(origin, true, false);
+                    return;
+                }
+                if (geoCallback != null) geoCallback.invoke(geoOrigin, false, false);
+                geoOrigin = origin;
+                geoCallback = callback;
+                requestPermissions(new String[]{Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION}, ASK_LOCATION);
+            }
+
+            @Override
+            public void onGeolocationPermissionsHidePrompt() {
+                geoCallback = null;
+                geoOrigin = null;
+            }
+
             @Override
             public boolean onShowFileChooser(WebView view, ValueCallback<Uri[]> callback, FileChooserParams params) {
                 if (filePick != null) filePick.onReceiveValue(null);
@@ -220,6 +255,15 @@ public class MainActivity extends Activity {
     @Override
     public void onRequestPermissionsResult(int request, String[] permissions, int[] results) {
         if (request == ASK_NOTIFICATIONS) bridge.permissionAnswered();
+        else if (request == ASK_LOCATION) {
+            // Approximate location is enough too (Android 12+ lets people pick it): the hub flags rough fixes.
+            boolean granted = false;
+            if (results != null) for (int r : results) if (r == PackageManager.PERMISSION_GRANTED) granted = true;
+            if (geoCallback != null) geoCallback.invoke(geoOrigin, granted, false);
+            geoCallback = null;
+            geoOrigin = null;
+            if (!granted) Toast.makeText(this, "Location is needed to check in outside the office", Toast.LENGTH_LONG).show();
+        }
         else super.onRequestPermissionsResult(request, permissions, results);
     }
 
@@ -299,4 +343,9 @@ public class MainActivity extends Activity {
     }
 
     static boolean atLeast(int sdk) { return Build.VERSION.SDK_INT >= sdk; }
+
+    boolean hasLocationPermission() {
+        return checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
+            || checkSelfPermission(Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED;
+    }
 }

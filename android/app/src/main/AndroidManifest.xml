@@ -6,10 +6,22 @@
     <!-- Push notifications through Google Play services (Firebase Cloud Messaging) -->
     <uses-permission android:name="com.google.android.c2dm.permission.RECEIVE" />
     <uses-permission android:name="android.permission.WAKE_LOCK" />
+    <!-- Check-in outside the office (customer site, work from home) sends the phone's location. Asked
+         only when someone checks in that way; never in the background. -->
+    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
+    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
+    <uses-feature android:name="android.hardware.location.gps" android:required="false" />
 
     <!-- Android 11+: the app may talk to Google Play services (to sign up for push). -->
     <queries>
         <package android:name="com.google.android.gms" />
+        <!-- Client updates (1.20): open WhatsApp / WhatsApp Business with the photos. -->
+        <package android:name="com.whatsapp" />
+        <package android:name="com.whatsapp.w4b" />
+        <intent>
+            <action android:name="android.intent.action.SEND" />
+            <data android:mimeType="image/*" />
+        </intent>
     </queries>
 
     <application
@@ -42,7 +54,7 @@
             </intent-filter>
         </receiver>
 
-        <!-- Shares a saved CSV on Android 9 and older (newer phones save straight to Downloads). -->
+        <!-- Shares a saved CSV on Android 9 and older, and photos of a client update with WhatsApp / mail (1.20). -->
         <provider
             android:name=".FilesProvider"
             android:authorities="com.nextuprobotics.hub.files"

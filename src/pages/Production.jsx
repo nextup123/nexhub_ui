@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Avatar, Icon, Modal, fmtDay, fmtDateTime, timeAgo, todayStr } from '../ui'
 import { PastRobotForm, SoftwareForm, SoftwareHistory } from '../records'
 import { LinkedTickets, TIcon, TicketForm, useTicketMeta } from '../tickets'
+import { SendUpdateButton } from '../clientUpdates'
 
 const PHASES = [
   ['planned', 'Planned'], ['in_build', 'In build'], ['testing', 'Testing'], ['ready', 'Ready to ship'], ['dispatched', 'Dispatched'], ['installed', 'Installed'],
@@ -107,7 +108,10 @@ function UnitDetail({ id, client, user, can, go, people, onBack, onError, notify
           <p className="muted">{u.customer?.company ? `For ${u.customer.company}${u.customer.city ? `, ${u.customer.city}` : ''}` : 'For stock'}{u.enquiryRef ? ` · from ${u.enquiryRef}` : ''}
             {u.project && <> · <button className="link-btn inline" onClick={() => go('projects', { id: u.project._id })}><Icon.folder />{u.project.ref} {u.project.name}</button></>}</p>
         </div>
-        {can('tickets.create') && <button className="btn primary unit-ticket" onClick={() => setTicket(true)}><TIcon.ticket />Raise a ticket</button>}
+        <div className="unit-acts">
+          {can('tickets.create') && <button className="btn primary unit-ticket" onClick={() => setTicket(true)}><TIcon.ticket />Raise a ticket</button>}
+          <SendUpdateButton client={client} kind="robot" id={u._id} notify={notify} onError={onError} className="btn" />
+        </div>
         <div className="unit-phase">
           <span className={`phase ph-${u.phase}`}>{PHASE_LABEL[u.phase]}</span>
           <b>{u.progress.pct}%</b>

@@ -33,6 +33,11 @@ import android.widget.Toast;
 import java.io.File;
 import java.io.FileOutputStream;
 import java.io.OutputStream;
+import java.util.ArrayList;
+
+import org.json.JSONArray;
+import org.json.JSONObject;
+import android.content.ActivityNotFoundException;
 
 /**
  * What the dashboard can ask of the phone (window.NextupApp in src/native.js): save a file,
@@ -145,6 +150,99 @@ public class Bridge {
         String n = name == null ? "" : name.replaceAll("[\\\\/:*?\"<>|\\x00-\\x1f]", "_").trim();
         if (n.isEmpty() || n.startsWith(".")) n = "nextup-file" + n;
         return n.length() > 120 ? n.substring(n.length() - 120) : n;
+    }
+
+    // ---- Client updates (hub 1.20): WhatsApp / email with photos, from the phone's own apps ----
+
+    /** Writes the photos (JSON [{name, data}] in base64) to cache/shared and gives back their addresses. */
+    private ArrayList<Uri> sharedPhotos(String photosJson) throws Exception {
+        ArrayList<Uri> uris = new ArrayList<>();
+        File dir = new File(a.getCacheDir(), "shared");
+        if (!dir.isDirectory() && !dir.mkdirs()) throw new IllegalStateException("no dir");
+        // Photos shared earlier are cleared after a day.
+        File[] old = dir.listFiles();
+        long dayAgo = System.currentTimeMillis() - 24L * 3600 * 1000;
+        if (old != null) for (File f : old) if (f.lastModified() < dayAgo) f.delete();
+        JSONArray list = new JSONArray(photosJson == null || photosJson.isEmpty() ? "[]" : photosJson);
+        for (int i = 0; i < list.length() && i < 10; i++) {
+            JSONObject p = list.getJSONObject(i);
+            String clean = cleanName(System.currentTimeMillis() + "-" + i + "-" + p.optString("name", "photo.jpg"));
+            if (!clean.toLowerCase().matches(".*\\.(jpe?g|png|webp)$")) clean = clean + ".jpg";
+            File f = new File(dir, clean);
+            try (FileOutputStream out = new FileOutputStream(f)) { out.write(Base64.decode(p.getString("data"), Base64.DEFAULT)); }
+            uris.add(Uri.parse("content://" + FilesProvider.AUTHORITY + "/" + Uri.encode(clean)));
+        }
+        return uris;
+    }
+
+    private static void attach(Intent send, ArrayList<Uri> uris, String text) {
+        if (uris.size() == 1) {
+            send.setAction(Intent.ACTION_SEND);
+            send.putExtra(Intent.EXTRA_STREAM, uris.get(0));
+        } else if (uris.size() > 1) {
+            send.setAction(Intent.ACTION_SEND_MULTIPLE);
+            send.putParcelableArrayListExtra(Intent.EXTRA_STREAM, uris);
+        } else {
+            send.setAction(Intent.ACTION_SEND);
+        }
+        if (!uris.isEmpty()) {
+            ClipData clip = ClipData.newRawUri("photo", uris.get(0));
+            for (int i = 1; i < uris.size(); i++) clip.addItem(new ClipData.Item(uris.get(i)));
+            send.setClipData(clip);
+            send.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+        }
+        send.setType(uris.isEmpty() ? "text/plain" : "image/*");
+        send.putExtra(Intent.EXTRA_TEXT, text == null ? "" : text);
+    }
+
+    /**
+     * Opens WhatsApp (or WhatsApp Business) on this person's chat with the text and the photos, ready to send.
+     * phone: country code + number, digits only. Returns "whatsapp", "business", "chooser" or "error".
+     */
+    @JavascriptInterface
+    public String shareWhatsApp(String phone, String text, String photosJson) {
+        try {
+            ArrayList<Uri> uris = sharedPhotos(photosJson);
+            String digits = phone == null ? "" : phone.replaceAll("\\D", "");
+            String[][] apps = {{"com.whatsapp", "whatsapp"}, {"com.whatsapp.w4b", "business"}};
+            for (String[] app : apps) {
+                Intent send = new Intent();
+                attach(send, uris, text);
+                send.setPackage(app[0]);
+                // Opens that chat directly (the number must be on WhatsApp); without it WhatsApp asks whom to send to.
+                if (!digits.isEmpty()) send.putExtra("jid", digits + "@s.whatsapp.net");
+                send.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                try { a.startActivity(send); return app[1]; } catch (ActivityNotFoundException ignored) { /* try the next */ }
+            }
+            Intent send = new Intent();
+            attach(send, uris, text);
+            a.startActivity(Intent.createChooser(send, "Send update"));
+            return "chooser";
+        } catch (Exception e) {
+            toast("Could not open WhatsApp");
+            return "error";
+        }
+    }
+
+    /** The phone's mail app (Gmail…) with the addresses, subject, text and photos attached. */
+    @JavascriptInterface
+    public String shareEmail(String toJson, String subject, String text, String photosJson) {
+        try {
+            ArrayList<Uri> uris = sharedPhotos(photosJson);
+            JSONArray to = new JSONArray(toJson == null || toJson.isEmpty() ? "[]" : toJson);
+            String[] emails = new String[to.length()];
+            for (int i = 0; i < to.length(); i++) emails[i] = to.getString(i);
+            Intent send = new Intent();
+            attach(send, uris, text);
+            if (uris.isEmpty()) send.setType("message/rfc822");
+            send.putExtra(Intent.EXTRA_EMAIL, emails);
+            send.putExtra(Intent.EXTRA_SUBJECT, subject == null ? "" : subject);
+            a.startActivity(Intent.createChooser(send, "Send by email"));
+            return "chooser";
+        } catch (Exception e) {
+            toast("Could not open the mail app");
+            return "error";
+        }
     }
 
     // ---- Copy (temporary passwords) ----

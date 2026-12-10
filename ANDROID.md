@@ -85,3 +85,10 @@ call, and sign-in is rate limited. Don't put passwords or keys in `.env.mobile`.
 - `scripts/build-android.mjs`: `npm run android` (builds the screens into `android/app/src/main/assets/www`)
 - `src/native.js`: what the screens do differently inside the app
 - `android/app/src/main/java/com/nextuprobotics/hub/`: the app itself (a WebView; no extra libraries)
+
+
+## 1.8.0 (versionCode 11): location for check-in
+
+- Asks for location (precise or approximate) only when someone checks in as Customer site or Work from home, or as
+  Office while off the office Wi-Fi. Only the app's own screens can ask. Never in the background.
+- If it was refused: Android Settings → Apps → Nextup Hub → Permissions → Location → Allow only while using the app.

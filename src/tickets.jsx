@@ -9,6 +9,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import './events.css'
 import { Avatar, Icon, Modal, fmtDateTime, fmtDay, plural, timeAgo, todayStr } from './ui'
+import { SendUpdateButton } from './clientUpdates'
 
 export const TYPE = { problem: 'Problem', repair: 'Repair', production: 'Production issue', quality: 'Quality', service: 'Service', commissioning: 'Commissioning', installation: 'Installation', inspection: 'Inspection', training: 'Training', request: 'Request', custom: 'Other' }
 export const T_STATUS = { open: 'Open', in_progress: 'In progress', on_hold: 'On hold', waiting_approval: 'Waiting approval', resolved: 'Resolved', closed: 'Closed', waiting: 'On hold' }
@@ -75,7 +76,7 @@ async function uploadPhoto(client, ticketId, p) {
 }
 
 // Photos are loaded with the sign-in token (the hub no longer serves them to a bare link).
-function PhotoImg({ client, path, alt }) {
+export function PhotoImg({ client, path, alt }) {
   const [src, setSrc] = useState('')
   const [failed, setFailed] = useState(false)
   useEffect(() => {
@@ -664,6 +665,7 @@ export function TicketDetail({ client, id, meta, user, can, go, onBack, backLabe
             <TStatus s={t.status} />
             {t.can.askApproval && t.status !== 'waiting_approval' && <button className="btn sm" onClick={() => setStatus('waiting_approval')} title="Tell the person in charge your part is done">Ask for approval</button>}
           </>}
+          <SendUpdateButton client={client} kind="ticket" id={t._id} notify={notify} onError={onError} />
           {t.inCharge && OPEN_T.includes(t.status) && <span className="tk-powers" title="Until the ticket is closed you can build the team, change tasks, set the status and ping people"><TIcon.crown />You are in charge</span>}
         </div>
       </header>
