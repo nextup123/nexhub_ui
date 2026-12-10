@@ -53,6 +53,7 @@ export function ProjectForm({ client, project, people, presetClientId, onClose, 
     clientId: project ? project.clientId || (c.company ? '__new' : '') : presetClientId || '', newClient: project && !project.clientId ? c.company || '' : '',
     city: c.city || '', site: c.site || '', contactName: c.contactName || '', contactPhone: c.contactPhone || '', contactEmail: c.contactEmail || '',
     team: (project?.team || []).map((m) => ({ userId: m.userId, role: m.role })),
+    inChargeId: project?.inChargeId || '',
   })
   useEffect(() => { client.get('/clients').then((r) => setClients(r.clients), () => setClients([])) }, [client])
   const set = (k) => (e) => setF({ ...f, [k]: e.target.value })
@@ -67,6 +68,7 @@ export function ProjectForm({ client, project, people, presetClientId, onClose, 
       clientId: f.clientId && f.clientId !== '__new' ? f.clientId : '',
       customer: { company, city: f.city || picked?.city || '', site: f.site, contactName: f.contactName, contactPhone: f.contactPhone, contactEmail: f.contactEmail },
       team: f.team.filter((m) => m.userId),
+      inChargeId: f.inChargeId || null,
     }
     try { const r = project ? await client.patch(`/projects/${project._id}`, body) : await client.post('/projects', body); onSaved(r.project) } catch (err) { onError(err) }
   }
@@ -98,8 +100,11 @@ export function ProjectForm({ client, project, people, presetClientId, onClose, 
         {!project && <p className="span2 hint-line">{past ? 'A project done before the hub: after saving, add its robots with “Add a robot already on site” and the software each one runs.' : 'For a project done before the hub, pick Live or Closed and give its real dates.'}</p>}
         <label className="span2"><span className="mono">What the project is</span><textarea rows={3} value={f.description} onChange={set('description')} placeholder="Robots, cell layout, cycle time, anything the next engineer should know" /></label>
         <label className="span2"><span className="mono">Tags <small>(comma separated, help search)</small></span><input value={f.tags} onChange={set('tags')} placeholder="welding, ethercat, vision" /></label>
+        <label className="span2"><span className="mono">Person in charge <small>(runs the project; can send client updates)</small></span>
+          <select value={f.inChargeId} onChange={set('inChargeId')}><option value="">Nobody yet</option>{people.map((p) => <option key={p._id} value={p._id}>{p.name}{p.team ? ` · ${p.team}` : ''}</option>)}</select>
+        </label>
         <div className="span2 team-edit">
-          <span className="mono muted">Team</span>
+          <span className="mono muted">Team <small>(the person in charge is added if missing)</small></span>
           {f.team.map((m, i) => (
             <div key={i} className="team-row">
               <select value={m.userId} onChange={(e) => setMember(i, 'userId', e.target.value)} aria-label="Person"><option value="">Pick a person</option>{people.map((p) => <option key={p._id} value={p._id}>{p.name}{p.team ? ` · ${p.team}` : ''}</option>)}</select>
@@ -397,7 +402,7 @@ function ProjectPage({ id, client, user, can, params, setParams, go, people, onE
         <div>
           <span className="mono muted">{p.ref}{p.application ? ` · ${p.application}` : ''}</span>
           <h1>{p.name}</h1>
-          <p className="muted">{cl && can('clients.view') ? <button className="link-btn inline" onClick={() => go('clients', { id: cl._id })}><Icon.building />{cl.name}</button> : c.company || 'Internal'}{c.city ? `, ${c.city}` : ''}{p.goLiveDate ? ` · go-live ${fmtDay(p.goLiveDate)}` : ''}</p>
+          <p className="muted">{cl && can('clients.view') ? <button className="link-btn inline" onClick={() => go('clients', { id: cl._id })}><Icon.building />{cl.name}</button> : c.company || 'Internal'}{c.city ? `, ${c.city}` : ''}{p.goLiveDate ? ` · go-live ${fmtDay(p.goLiveDate)}` : ''}{p.inChargeName ? ` · in charge: ${p.inChargeId === user._id ? 'you' : p.inChargeName}` : ''}</p>
         </div>
         <div className="proj-h-side">
           <ProjectStatus s={p.status} />
@@ -526,7 +531,7 @@ function ProjectPage({ id, client, user, can, params, setParams, go, people, onE
             <section className="card">
               <header className="card-h"><h3><Icon.users />Team</h3>{manage && <button className="link-btn" onClick={() => setForm({ type: 'project' })}>Change</button>}</header>
               {p.team.length === 0 ? <p className="empty-s">Nobody yet.</p> : (
-                <ul className="people-mini">{p.team.map((m) => <li key={m.userId}><Avatar name={m.name} size={30} /><span><b>{m.name}{m.userId === user._id ? <span className="muted"> (you)</span> : null}</b><small>{m.role || 'Team member'}</small></span></li>)}</ul>
+                <ul className="people-mini">{p.team.map((m) => <li key={m.userId}><Avatar name={m.name} size={30} /><span><b>{m.name}{m.userId === user._id ? <span className="muted"> (you)</span> : null}</b><small>{m.userId === p.inChargeId ? <b className="in-charge-tag">In charge</b> : null}{m.role && !(m.userId === p.inChargeId && m.role === 'In charge') ? m.role : m.userId === p.inChargeId ? '' : 'Team member'}</small></span></li>)}</ul>
               )}
             </section>
             <section className="card">
@@ -752,9 +757,13 @@ export default function Projects({ client, user, can, params, setParams, go, onE
       ) : (
         <>
           <div className="toolbar between">
-            <div className="toolbar">
+            {/* On a phone the chips did not fit and scrolled sideways: there they are one dropdown (mobile.css). */}
+            <div className="toolbar proj-filter-chips">
               {[['active', 'Active'], ['mine', 'My projects'], ['all', 'All'], ...Object.entries(STATUS)].map(([k, l]) => <button key={k} className={`chip${filter === k ? ' on' : ''}`} onClick={() => setParams({ ...params, filter: k === 'active' ? undefined : k })}>{l}</button>)}
             </div>
+            <select className="chip-select proj-filter-select" value={filter} aria-label="Which projects" onChange={(e) => setParams({ ...params, filter: e.target.value === 'active' ? undefined : e.target.value })}>
+              {[['active', 'Active'], ['mine', 'My projects'], ['all', 'All'], ...Object.entries(STATUS)].map(([k, l]) => <option key={k} value={k}>{l}</option>)}
+            </select>
             <div className="seg-mini" role="group" aria-label="Show as">
               <button className={grouped ? 'on' : ''} onClick={() => setParams({ ...params, view: undefined })}><Icon.building />By client</button>
               <button className={!grouped ? 'on' : ''} onClick={() => setParams({ ...params, view: 'cards' })}><Icon.grid />All cards</button>

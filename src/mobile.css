@@ -123,3 +123,11 @@
   .toolbar .search.small { flex: 1 1 100%; }
   .role-counts { display: flex; flex-wrap: wrap; gap: 8px 12px; }
 }
+
+/* Projects (1.22): the filter chips become one dropdown on a phone; the desktop keeps the chips. */
+.proj-filter-select { display: none; }
+@media (max-width: 760px) {
+  .proj-filter-chips { display: none !important; }
+  .proj-filter-select { display: block; width: 100%; height: 42px; font-size: 15px; color: var(--ink); }
+}
+.in-charge-tag { display: inline-block; margin-right: 6px; padding: 0 7px; border-radius: 999px; background: var(--accent-soft); color: var(--accent); font-size: 11.5px; font-weight: 600; }
